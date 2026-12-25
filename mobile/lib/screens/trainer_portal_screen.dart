@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../utils/nepali_date_helper.dart';
+import 'academics_screen.dart';
+import 'admin_modules_screen.dart';
 import 'attendance_screen.dart';
 import 'map_screen.dart';
 import 'settings_screen.dart';
@@ -37,9 +39,12 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
       final allGroups = res[0] as List<TrainingGroupModel>;
       final allStudents = res[1] as List<StudentModel>;
 
-      final assigned = session.trainerId != null && session.trainerId!.isNotEmpty
-          ? allGroups.where((g) => g.trainerId == session.trainerId).toList()
-          : allGroups;
+      final assigned =
+          session.trainerId != null && session.trainerId!.isNotEmpty
+              ? allGroups
+                  .where((g) => g.trainerId == session.trainerId)
+                  .toList()
+              : allGroups;
       final groupIds = assigned.map((g) => g.id).toSet();
       final students = allStudents
           .where((s) => s.groupId != null && groupIds.contains(s.groupId))
@@ -61,16 +66,11 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
     final session = widget.settings.session!;
 
     final pages = [
+      // Tab 0: Batches Overview
       Scaffold(
         appBar: AppBar(
           title: Text('Trainer: ${session.name}'),
           actions: [
-            IconButton(
-              tooltip: 'Campus Map',
-              icon: const Icon(Icons.map_rounded),
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const MapScreen())),
-            ),
             IconButton(
                 icon: const Icon(Icons.refresh_rounded), onPressed: _load),
           ],
@@ -108,7 +108,17 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                 ),
               ),
       ),
+
+      // Tab 1: Daily Attendance
       AttendanceScreen(settings: widget.settings),
+
+      // Tab 2: CTEVT Daily Log Book
+      CtevtLogBookScreen(
+        settings: widget.settings,
+        filterTrainerId: session.trainerId,
+      ),
+
+      // Tab 3: Assigned Trainees
       Scaffold(
         appBar: AppBar(title: Text('My Trainees (${_myStudents.length})')),
         body: _loading
@@ -144,7 +154,94 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                 },
               ),
       ),
-      SettingsScreen(settings: widget.settings),
+
+      // Tab 4: Trainer More Hub
+      Scaffold(
+        appBar: AppBar(title: const Text('Trainer Tools & Settings')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.event_note_rounded,
+                    color: Color(0xFF2563EB)),
+                title: const Text('Work Plan & CTEVT Syllabus',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Track session completion & curriculum'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          WorkPlanSyllabusScreen(settings: widget.settings)),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.assessment_rounded,
+                    color: Color(0xFF059669)),
+                title: const Text('Competency Evaluations',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Mark trainee skill mastery'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => CompetencyEvaluationScreen(
+                          settings: widget.settings)),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.campaign_rounded,
+                    color: Color(0xFFEA580C)),
+                title: const Text('Notice Board',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => NoticesScreen(settings: widget.settings)),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading:
+                    const Icon(Icons.map_rounded, color: Color(0xFF0D9488)),
+                title: const Text('Campus & OJT Map',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MapScreen()),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.settings_rounded),
+                title: const Text('Settings, Security & Logout',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          SettingsScreen(settings: widget.settings)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     ];
 
     return Scaffold(
@@ -162,13 +259,17 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
               selectedIcon: Icon(Icons.fact_check_rounded),
               label: 'Attendance'),
           NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book_rounded),
+              label: 'Log Book'),
+          NavigationDestination(
               icon: Icon(Icons.school_outlined),
               selectedIcon: Icon(Icons.school_rounded),
               label: 'Trainees'),
           NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: 'Settings'),
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: 'More'),
         ],
       ),
     );

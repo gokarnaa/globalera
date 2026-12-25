@@ -642,6 +642,391 @@ class UserAccountModel {
       };
 }
 
+class SyllabusModel {
+  final String id;
+  final String? courseId;
+  final int unitNo;
+  final String title;
+  final int theoryHours;
+  final int practicalHours;
+  final int totalHours;
+  final String? learningOutcome;
+
+  const SyllabusModel({
+    required this.id,
+    this.courseId,
+    required this.unitNo,
+    required this.title,
+    this.theoryHours = 0,
+    this.practicalHours = 0,
+    this.totalHours = 0,
+    this.learningOutcome,
+  });
+
+  factory SyllabusModel.fromJson(Map<String, dynamic> j) => SyllabusModel(
+        id: (j['id'] ?? '').toString(),
+        courseId: j['course_id']?.toString(),
+        unitNo: _toInt(j['unit_no'], 1),
+        title: (j['title'] ?? '').toString(),
+        theoryHours: _toInt(j['theory_hours']),
+        practicalHours: _toInt(j['practical_hours']),
+        totalHours: _toInt(j['total_hours']),
+        learningOutcome: j['learning_outcome']?.toString(),
+      );
+}
+
+class WorkPlanModel {
+  final String id;
+  final String? groupId;
+  final String? syllabusId;
+  final String planDate;
+  final String dayName;
+  final String? theoryAspect;
+  final String? practicalAspect;
+  final int plannedHours;
+  final String status;
+
+  const WorkPlanModel({
+    required this.id,
+    this.groupId,
+    this.syllabusId,
+    required this.planDate,
+    this.dayName = '',
+    this.theoryAspect,
+    this.practicalAspect,
+    this.plannedHours = 2,
+    this.status = 'Pending',
+  });
+
+  factory WorkPlanModel.fromJson(Map<String, dynamic> j) => WorkPlanModel(
+        id: (j['id'] ?? '').toString(),
+        groupId: j['group_id']?.toString(),
+        syllabusId: j['syllabus_id']?.toString(),
+        planDate: (j['plan_date'] ?? '').toString(),
+        dayName: (j['day_name'] ?? '').toString(),
+        theoryAspect: j['theory_aspect']?.toString(),
+        practicalAspect: j['practical_aspect']?.toString(),
+        plannedHours: _toInt(j['planned_hours'], 2),
+        status: (j['status'] ?? 'Pending').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+        if (syllabusId != null && syllabusId!.isNotEmpty)
+          'syllabus_id': syllabusId,
+        'plan_date': planDate,
+        'day_name': dayName.isEmpty ? 'Day' : dayName,
+        if (theoryAspect != null && theoryAspect!.isNotEmpty)
+          'theory_aspect': theoryAspect,
+        if (practicalAspect != null && practicalAspect!.isNotEmpty)
+          'practical_aspect': practicalAspect,
+        'planned_hours': plannedHours,
+        'status': status,
+      };
+}
+
+class LogBookModel {
+  final String id;
+  final String? groupId;
+  final String deliveryDate;
+  final String topicsCovered;
+  final String? materialsUsed;
+  final String? skillsLearned;
+  final int actualHours;
+  final bool isDelivered;
+  final String? trainerNotes;
+
+  const LogBookModel({
+    required this.id,
+    this.groupId,
+    required this.deliveryDate,
+    required this.topicsCovered,
+    this.materialsUsed,
+    this.skillsLearned,
+    this.actualHours = 2,
+    this.isDelivered = true,
+    this.trainerNotes,
+  });
+
+  factory LogBookModel.fromJson(Map<String, dynamic> j) => LogBookModel(
+        id: (j['id'] ?? '').toString(),
+        groupId: j['group_id']?.toString(),
+        deliveryDate: (j['delivery_date'] ?? '').toString(),
+        topicsCovered: (j['topics_covered'] ?? '').toString(),
+        materialsUsed: j['materials_used']?.toString(),
+        skillsLearned: j['skills_learned']?.toString(),
+        actualHours: _toInt(j['actual_hours'], 2),
+        isDelivered: j['is_delivered'] != false,
+        trainerNotes: j['trainer_notes']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+        'delivery_date': deliveryDate,
+        'topics_covered': topicsCovered,
+        if (materialsUsed != null && materialsUsed!.isNotEmpty)
+          'materials_used': materialsUsed,
+        if (skillsLearned != null && skillsLearned!.isNotEmpty)
+          'skills_learned': skillsLearned,
+        'actual_hours': actualHours,
+        'is_delivered': isDelivered,
+        if (trainerNotes != null && trainerNotes!.isNotEmpty)
+          'trainer_notes': trainerNotes,
+      };
+}
+
+class EvaluationModel {
+  final String id;
+  final String? groupId;
+  final String? studentId;
+  final String? syllabusId;
+  final bool mastered;
+  final String? areasToImprove;
+  final String? evaluatorName;
+  final String evaluatedAt;
+
+  const EvaluationModel({
+    required this.id,
+    this.groupId,
+    this.studentId,
+    this.syllabusId,
+    this.mastered = false,
+    this.areasToImprove,
+    this.evaluatorName,
+    required this.evaluatedAt,
+  });
+
+  factory EvaluationModel.fromJson(Map<String, dynamic> j) => EvaluationModel(
+        id: (j['id'] ?? '').toString(),
+        groupId: j['group_id']?.toString(),
+        studentId: j['student_id']?.toString(),
+        syllabusId: j['syllabus_id']?.toString(),
+        mastered: j['mastered'] == true,
+        areasToImprove: j['areas_to_improve']?.toString(),
+        evaluatorName: j['evaluator_name']?.toString(),
+        evaluatedAt: (j['evaluated_at'] ?? '').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+        if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
+        if (syllabusId != null && syllabusId!.isNotEmpty)
+          'syllabus_id': syllabusId,
+        'mastered': mastered,
+        if (areasToImprove != null && areasToImprove!.isNotEmpty)
+          'areas_to_improve': areasToImprove,
+        if (evaluatorName != null && evaluatorName!.isNotEmpty)
+          'evaluator_name': evaluatorName,
+        'evaluated_at': evaluatedAt,
+      };
+}
+
+class BiometricLogModel {
+  final String id;
+  final String biometricId;
+  final String userType;
+  final String userName;
+  final String date;
+  final String time;
+  final String verifyMode;
+
+  const BiometricLogModel({
+    required this.id,
+    required this.biometricId,
+    required this.userType,
+    required this.userName,
+    required this.date,
+    required this.time,
+    this.verifyMode = 'Fingerprint / RFID',
+  });
+
+  factory BiometricLogModel.fromJson(Map<String, dynamic> j) =>
+      BiometricLogModel(
+        id: (j['id'] ?? '').toString(),
+        biometricId: (j['biometric_id'] ?? '').toString(),
+        userType: (j['user_type'] ?? 'STUDENT').toString(),
+        userName: (j['user_name'] ?? 'Unknown').toString(),
+        date: (j['date'] ?? '').toString(),
+        time: (j['time'] ?? '').toString(),
+        verifyMode: (j['verify_mode'] ?? 'Fingerprint / RFID').toString(),
+      );
+}
+
+class EmployerModel {
+  final String id;
+  final String name;
+  final String? industry;
+  final String? location;
+  final String? contactPerson;
+  final String phone;
+  final String? email;
+  final bool mouSigned;
+  final String status;
+
+  const EmployerModel({
+    required this.id,
+    required this.name,
+    this.industry,
+    this.location,
+    this.contactPerson,
+    required this.phone,
+    this.email,
+    this.mouSigned = false,
+    this.status = 'Active',
+  });
+
+  factory EmployerModel.fromJson(Map<String, dynamic> j) => EmployerModel(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        industry: j['industry']?.toString(),
+        location: j['location']?.toString(),
+        contactPerson: j['contact_person']?.toString(),
+        phone: (j['phone'] ?? '').toString(),
+        email: j['email']?.toString(),
+        mouSigned: j['mou_signed'] == true,
+        status: (j['status'] ?? 'Active').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'name': name,
+        if (industry != null && industry!.isNotEmpty) 'industry': industry,
+        if (location != null && location!.isNotEmpty) 'location': location,
+        if (contactPerson != null && contactPerson!.isNotEmpty)
+          'contact_person': contactPerson,
+        'phone': phone,
+        if (email != null && email!.isNotEmpty) 'email': email,
+        'mou_signed': mouSigned,
+        'status': status,
+      };
+}
+
+class OjtRecordModel {
+  final String id;
+  final String? studentId;
+  final String? employerId;
+  final String startDate;
+  final String endDate;
+  final String? relatedPerson;
+  final String? contactNumber;
+  final String status;
+
+  const OjtRecordModel({
+    required this.id,
+    this.studentId,
+    this.employerId,
+    required this.startDate,
+    required this.endDate,
+    this.relatedPerson,
+    this.contactNumber,
+    this.status = 'Ongoing',
+  });
+
+  factory OjtRecordModel.fromJson(Map<String, dynamic> j) => OjtRecordModel(
+        id: (j['id'] ?? '').toString(),
+        studentId: j['student_id']?.toString(),
+        employerId: j['employer_id']?.toString(),
+        startDate: (j['start_date'] ?? '').toString(),
+        endDate: (j['end_date'] ?? '').toString(),
+        relatedPerson: j['related_person']?.toString(),
+        contactNumber: j['contact_number']?.toString(),
+        status: (j['status'] ?? 'Ongoing').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
+        if (employerId != null && employerId!.isNotEmpty)
+          'employer_id': employerId,
+        'start_date': startDate,
+        'end_date': endDate,
+        if (relatedPerson != null && relatedPerson!.isNotEmpty)
+          'related_person': relatedPerson,
+        if (contactNumber != null && contactNumber!.isNotEmpty)
+          'contact_number': contactNumber,
+        'status': status,
+      };
+}
+
+class PlacementModel {
+  final String id;
+  final String? studentId;
+  final String? employerId;
+  final String targetJob;
+  final String? preferredLocation;
+  final double actualSalary;
+  final String employmentType;
+  final String status;
+
+  const PlacementModel({
+    required this.id,
+    this.studentId,
+    this.employerId,
+    required this.targetJob,
+    this.preferredLocation,
+    this.actualSalary = 0,
+    this.employmentType = 'Full-Time Employee',
+    this.status = 'Placed',
+  });
+
+  factory PlacementModel.fromJson(Map<String, dynamic> j) => PlacementModel(
+        id: (j['id'] ?? '').toString(),
+        studentId: j['student_id']?.toString(),
+        employerId: j['employer_id']?.toString(),
+        targetJob: (j['target_job'] ?? '').toString(),
+        preferredLocation: j['preferred_location']?.toString(),
+        actualSalary: _toDouble(j['actual_salary']),
+        employmentType: (j['employment_type'] ?? 'Full-Time Employee').toString(),
+        status: (j['status'] ?? 'Planned').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
+        if (employerId != null && employerId!.isNotEmpty)
+          'employer_id': employerId,
+        'target_job': targetJob,
+        if (preferredLocation != null && preferredLocation!.isNotEmpty)
+          'preferred_location': preferredLocation,
+        'actual_salary': actualSalary,
+        'employment_type': employmentType,
+        'status': status,
+      };
+}
+
+class AuditLogModel {
+  final String id;
+  final String action;
+  final String entity;
+  final String? details;
+  final String timestamp;
+
+  const AuditLogModel({
+    required this.id,
+    required this.action,
+    required this.entity,
+    this.details,
+    required this.timestamp,
+  });
+
+  factory AuditLogModel.fromJson(Map<String, dynamic> j) => AuditLogModel(
+        id: (j['id'] ?? '').toString(),
+        action: (j['action'] ?? '').toString(),
+        entity: (j['entity'] ?? '').toString(),
+        details: j['details']?.toString(),
+        timestamp: (j['timestamp'] ?? '').toString(),
+      );
+}
+
 class UserSession {
   final String id;
   final String name;

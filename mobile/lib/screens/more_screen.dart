@@ -3,9 +3,11 @@ import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../utils/nepali_date_helper.dart';
+import 'academics_screen.dart';
 import 'admin_modules_screen.dart';
 import 'attendance_screen.dart';
 import 'map_screen.dart';
+import 'placements_reports_screen.dart';
 import 'settings_screen.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -62,10 +64,57 @@ class MoreScreen extends StatelessWidget {
                       builder: (_) => HolidaysScreen(settings: settings)),
                 ),
           ),
+          (
+            'CTEVT Daily Log Book',
+            'Daily instructional delivery & practical hours',
+            Icons.auto_stories_rounded,
+            const Color(0xFF0284C7),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => CtevtLogBookScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Work Plan & CTEVT Syllabus',
+            'Session progress & unit-wise curriculum',
+            Icons.event_note_rounded,
+            const Color(0xFF4F46E5),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          WorkPlanSyllabusScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Competency Evaluations',
+            'Trainee skill mastery matrix',
+            Icons.assessment_rounded,
+            const Color(0xFF0D9488),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          CompetencyEvaluationScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Live Biometric Monitor',
+            'Real-time fingerprint & RFID punch logs',
+            Icons.fingerprint_rounded,
+            const Color(0xFF059669),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          LiveBiometricMonitorScreen(settings: settings)),
+                ),
+          ),
         ],
       ),
       (
-        'FINANCE & CERTIFICATES',
+        'FINANCE, PLACEMENTS & CERTIFICATES',
         [
           (
             'Fee Payments & Receipts',
@@ -99,6 +148,40 @@ class MoreScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                       builder: (_) => _CertificatesPage(settings: settings)),
+                ),
+          ),
+          (
+            'Partner Employers',
+            'Industry partners, MoUs & 1-tap Call/WA',
+            Icons.business_rounded,
+            const Color(0xFF1D4ED8),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => EmployersScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Industry OJT & Placements (EPP)',
+            'OJT tracking & graduate employment records',
+            Icons.work_rounded,
+            const Color(0xFF7C3AED),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => OjtPlacementsScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Executive Reports & Audit Trail',
+            'Conversion %, Financial Net Surplus & Security Logs',
+            Icons.bar_chart_rounded,
+            const Color(0xFF0F766E),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          ReportsAnalyticsScreen(settings: settings)),
                 ),
           ),
         ],

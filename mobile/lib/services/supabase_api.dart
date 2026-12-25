@@ -294,6 +294,77 @@ class SupabaseApi {
   Future<void> upsertUser(UserAccountModel u) => _upsertRow('users', u.toJson());
   Future<void> deleteUser(String id) => _deleteRow('users', id);
 
+  // ---- CTEVT ACADEMICS: SYLLABI, WORK PLANS, LOG BOOKS, EVALUATIONS, BIOMETRICS ----
+  Future<List<SyllabusModel>> fetchSyllabi() async {
+    final rows = await _getList('syllabi', order: 'unit_no.asc', limit: 300);
+    return rows.map(SyllabusModel.fromJson).toList();
+  }
+
+  Future<List<WorkPlanModel>> fetchWorkPlans() async {
+    final rows = await _getList('work_plans', order: 'plan_date.desc', limit: 250);
+    return rows.map(WorkPlanModel.fromJson).toList();
+  }
+
+  Future<void> upsertWorkPlan(WorkPlanModel w) =>
+      _upsertRow('work_plans', w.toJson());
+
+  Future<List<LogBookModel>> fetchLogBooks() async {
+    final rows =
+        await _getList('log_books', order: 'delivery_date.desc', limit: 250);
+    return rows.map(LogBookModel.fromJson).toList();
+  }
+
+  Future<void> upsertLogBook(LogBookModel lb) =>
+      _upsertRow('log_books', lb.toJson());
+  Future<void> deleteLogBook(String id) => _deleteRow('log_books', id);
+
+  Future<List<EvaluationModel>> fetchEvaluations() async {
+    final rows =
+        await _getList('evaluations', order: 'evaluated_at.desc', limit: 300);
+    return rows.map(EvaluationModel.fromJson).toList();
+  }
+
+  Future<void> upsertEvaluation(EvaluationModel e) =>
+      _upsertRow('evaluations', e.toJson());
+
+  Future<List<BiometricLogModel>> fetchBiometricLogs() async {
+    final rows =
+        await _getList('biometric_logs', order: 'timestamp.desc', limit: 150);
+    return rows.map(BiometricLogModel.fromJson).toList();
+  }
+
+  // ---- EMPLOYERS, OJT, PLACEMENTS & AUDIT LOGS ----
+  Future<List<EmployerModel>> fetchEmployers() async {
+    final rows = await _getList('employers', order: 'name.asc', limit: 200);
+    return rows.map(EmployerModel.fromJson).toList();
+  }
+
+  Future<void> upsertEmployer(EmployerModel e) =>
+      _upsertRow('employers', e.toJson());
+  Future<void> deleteEmployer(String id) => _deleteRow('employers', id);
+
+  Future<List<OjtRecordModel>> fetchOjts() async {
+    final rows = await _getList('ojts', order: 'start_date.desc', limit: 200);
+    return rows.map(OjtRecordModel.fromJson).toList();
+  }
+
+  Future<void> upsertOjt(OjtRecordModel o) => _upsertRow('ojts', o.toJson());
+
+  Future<List<PlacementModel>> fetchPlacements() async {
+    final rows =
+        await _getList('placements', order: 'created_at.desc', limit: 200);
+    return rows.map(PlacementModel.fromJson).toList();
+  }
+
+  Future<void> upsertPlacement(PlacementModel p) =>
+      _upsertRow('placements', p.toJson());
+
+  Future<List<AuditLogModel>> fetchAuditLogs() async {
+    final rows =
+        await _getList('audit_logs', order: 'timestamp.desc', limit: 120);
+    return rows.map(AuditLogModel.fromJson).toList();
+  }
+
   Future<bool> ping() async {
     final res = await http
         .get(_uri('system_settings', {'select': 'id', 'limit': '1'}),
