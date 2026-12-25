@@ -37,3 +37,12 @@ __pycache__/
 *.db
 *.sqlite3
 .pytest_cache/
+
+# Flutter & Android Release Signing
+release-apk/
+mobile/build/
+mobile/.dart_tool/
+mobile/android/key.properties
+*.jks
+*.p12
+*.keystore
