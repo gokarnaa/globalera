@@ -567,6 +567,7 @@ class _ChatThreadScreenState extends State<_ChatThreadScreen> {
   late bool _botPaused;
   String _composeMode = 'REPLY'; // 'REPLY' | 'SMS' | 'NOTE'
   bool _sending = false;
+  bool _aiDrafting = false;
   Timer? _pollTimer;
 
   static const _quickReplies = [
@@ -646,6 +647,33 @@ class _ChatThreadScreenState extends State<_ChatThreadScreen> {
         );
       }
     } catch (_) {}
+  }
+
+  Future<void> _aiSuggest({bool autoSend = false}) async {
+    if (_aiDrafting || _sending) return;
+    setState(() => _aiDrafting = true);
+    try {
+      final lastInbound = _messages
+          .lastWhere((m) => m.isInbound, orElse: () => _messages.last)
+          .message;
+      final suggestion = await LiveChatService.generateAiReplySuggestion(
+        settings: widget.settings,
+        visitorName: widget.conversation.name,
+        lastUserMessage: lastInbound,
+      );
+      if (!mounted) return;
+      _msgCtrl.text = suggestion;
+      setState(() => _aiDrafting = false);
+      if (autoSend) {
+        await _send();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _aiDrafting = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('AI Suggest error: $e')));
+      }
+    }
   }
 
   Future<void> _send() async {
@@ -965,22 +993,55 @@ class _ChatThreadScreenState extends State<_ChatThreadScreen> {
             ),
           ),
 
-          // Quick Reply Chips
+          // Quick Reply & AI Suggest Chips
           SizedBox(
-            height: 38,
-            child: ListView.separated(
+            height: 40,
+            child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               scrollDirection: Axis.horizontal,
-              itemCount: _quickReplies.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 6),
-              itemBuilder: (_, i) {
-                final q = _quickReplies[i];
-                return ActionChip(
-                  label: Text(q.$1, style: const TextStyle(fontSize: 11.5)),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _msgCtrl.text = q.$2),
-                );
-              },
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    avatar: _aiDrafting
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded,
+                            size: 15, color: Color(0xFF6366F1)),
+                    label: const Text('AI Suggest',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _aiDrafting ? null : () => _aiSuggest(),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    avatar: const Icon(Icons.bolt_rounded,
+                        size: 15, color: Color(0xFF059669)),
+                    label: const Text('AI Reply & Send',
+                        style: TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        _aiDrafting ? null : () => _aiSuggest(autoSend: true),
+                  ),
+                ),
+                ..._quickReplies.map(
+                  (q) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ActionChip(
+                      label: Text(q.$1, style: const TextStyle(fontSize: 11.5)),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() => _msgCtrl.text = q.$2),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 

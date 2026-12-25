@@ -673,6 +673,19 @@ class SyllabusModel {
         totalHours: _toInt(j['total_hours']),
         learningOutcome: j['learning_outcome']?.toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (courseId != null && courseId!.isNotEmpty) 'course_id': courseId,
+        'unit_no': unitNo,
+        'title': title,
+        'theory_hours': theoryHours,
+        'practical_hours': practicalHours,
+        'total_hours': totalHours > 0 ? totalHours : (theoryHours + practicalHours),
+        if (learningOutcome != null && learningOutcome!.isNotEmpty)
+          'learning_outcome': learningOutcome,
+      };
 }
 
 class WorkPlanModel {
@@ -1025,6 +1038,323 @@ class AuditLogModel {
         details: j['details']?.toString(),
         timestamp: (j['timestamp'] ?? '').toString(),
       );
+}
+
+class OccupationModel {
+  final String id;
+  final String name;
+  final String? code;
+  final String category;
+  final String? description;
+  final String status;
+
+  const OccupationModel({
+    required this.id,
+    required this.name,
+    this.code,
+    this.category = 'Vocational',
+    this.description,
+    this.status = 'Active',
+  });
+
+  factory OccupationModel.fromJson(Map<String, dynamic> j) => OccupationModel(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        code: j['code']?.toString(),
+        category: (j['category'] ?? 'Vocational').toString(),
+        description: j['description']?.toString(),
+        status: (j['status'] ?? 'Active').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'name': name,
+        if (code != null && code!.isNotEmpty) 'code': code,
+        'category': category,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+        'status': status,
+      };
+}
+
+class AdmissionModel {
+  final String id;
+  final String? studentId;
+  final String? courseId;
+  final String? groupId;
+  final String agreementNo;
+  final String agreementDate;
+  final double totalFee;
+  final double discount;
+  final double agreedFee;
+  final String paymentPlan;
+  final String status;
+
+  const AdmissionModel({
+    required this.id,
+    this.studentId,
+    this.courseId,
+    this.groupId,
+    required this.agreementNo,
+    required this.agreementDate,
+    required this.totalFee,
+    this.discount = 0,
+    required this.agreedFee,
+    this.paymentPlan = 'INSTALLMENT_2',
+    this.status = 'Enrolled',
+  });
+
+  factory AdmissionModel.fromJson(Map<String, dynamic> j) => AdmissionModel(
+        id: (j['id'] ?? '').toString(),
+        studentId: j['student_id']?.toString(),
+        courseId: j['course_id']?.toString(),
+        groupId: j['group_id']?.toString(),
+        agreementNo: (j['agreement_no'] ?? '').toString(),
+        agreementDate: (j['agreement_date'] ?? '').toString(),
+        totalFee: _toDouble(j['total_fee']),
+        discount: _toDouble(j['discount']),
+        agreedFee: _toDouble(j['agreed_fee']),
+        paymentPlan: (j['payment_plan'] ?? 'INSTALLMENT_2').toString(),
+        status: (j['status'] ?? 'Enrolled').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
+        if (courseId != null && courseId!.isNotEmpty) 'course_id': courseId,
+        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+        'agreement_no': agreementNo,
+        'agreement_date': agreementDate,
+        'total_fee': totalFee,
+        'discount': discount,
+        'agreed_fee': agreedFee,
+        'payment_plan': paymentPlan,
+        'status': status,
+      };
+}
+
+class LessonPlanModel {
+  final String id;
+  final String? groupId;
+  final String objectives;
+  final String? materialsNeeded;
+  final String? methodology;
+  final String? assessmentMethod;
+  final String? homework;
+
+  const LessonPlanModel({
+    required this.id,
+    this.groupId,
+    required this.objectives,
+    this.materialsNeeded,
+    this.methodology,
+    this.assessmentMethod,
+    this.homework,
+  });
+
+  factory LessonPlanModel.fromJson(Map<String, dynamic> j) => LessonPlanModel(
+        id: (j['id'] ?? '').toString(),
+        groupId: j['group_id']?.toString(),
+        objectives: (j['objectives'] ?? '').toString(),
+        materialsNeeded: j['materials_needed']?.toString(),
+        methodology: j['methodology']?.toString(),
+        assessmentMethod: j['assessment_method']?.toString(),
+        homework: j['homework']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+        'objectives': objectives,
+        if (materialsNeeded != null && materialsNeeded!.isNotEmpty)
+          'materials_needed': materialsNeeded,
+        if (methodology != null && methodology!.isNotEmpty)
+          'methodology': methodology,
+        if (assessmentMethod != null && assessmentMethod!.isNotEmpty)
+          'assessment_method': assessmentMethod,
+        if (homework != null && homework!.isNotEmpty) 'homework': homework,
+      };
+}
+
+class TrainerPayoutModel {
+  final String id;
+  final String voucherNo;
+  final String? trainerId;
+  final String payoutType;
+  final double amount;
+  final String payoutDate;
+  final String paymentMethod;
+  final String? remarks;
+
+  const TrainerPayoutModel({
+    required this.id,
+    required this.voucherNo,
+    this.trainerId,
+    this.payoutType = 'COMMISSION',
+    required this.amount,
+    required this.payoutDate,
+    this.paymentMethod = 'Bank Transfer',
+    this.remarks,
+  });
+
+  factory TrainerPayoutModel.fromJson(Map<String, dynamic> j) =>
+      TrainerPayoutModel(
+        id: (j['id'] ?? '').toString(),
+        voucherNo: (j['voucher_no'] ?? '').toString(),
+        trainerId: j['trainer_id']?.toString(),
+        payoutType: (j['payout_type'] ?? 'COMMISSION').toString(),
+        amount: _toDouble(j['amount']),
+        payoutDate: (j['payout_date'] ?? '').toString(),
+        paymentMethod: (j['payment_method'] ?? 'Bank Transfer').toString(),
+        remarks: j['remarks']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'voucher_no': voucherNo,
+        if (trainerId != null && trainerId!.isNotEmpty) 'trainer_id': trainerId,
+        'payout_type': payoutType,
+        'amount': amount,
+        'payout_date': payoutDate,
+        'payment_method': paymentMethod,
+        if (remarks != null && remarks!.isNotEmpty) 'remarks': remarks,
+      };
+}
+
+class CashClosingModel {
+  final String id;
+  final String closingDate;
+  final String closingTime;
+  final double openingCash;
+  final double cashInflow;
+  final double cashOutflow;
+  final double expectedCash;
+  final double physicalCash;
+  final double variance;
+  final String? cashierName;
+  final String? notes;
+
+  const CashClosingModel({
+    required this.id,
+    required this.closingDate,
+    required this.closingTime,
+    required this.openingCash,
+    required this.cashInflow,
+    required this.cashOutflow,
+    required this.expectedCash,
+    required this.physicalCash,
+    required this.variance,
+    this.cashierName,
+    this.notes,
+  });
+
+  factory CashClosingModel.fromJson(Map<String, dynamic> j) => CashClosingModel(
+        id: (j['id'] ?? '').toString(),
+        closingDate: (j['closing_date'] ?? '').toString(),
+        closingTime: (j['closing_time'] ?? '').toString(),
+        openingCash: _toDouble(j['opening_cash']),
+        cashInflow: _toDouble(j['cash_inflow']),
+        cashOutflow: _toDouble(j['cash_outflow']),
+        expectedCash: _toDouble(j['expected_cash']),
+        physicalCash: _toDouble(j['physical_cash']),
+        variance: _toDouble(j['variance']),
+        cashierName: j['cashier_name']?.toString(),
+        notes: j['notes']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'closing_date': closingDate,
+        'closing_time': closingTime,
+        'opening_cash': openingCash,
+        'cash_inflow': cashInflow,
+        'cash_outflow': cashOutflow,
+        'expected_cash': expectedCash,
+        'physical_cash': physicalCash,
+        'variance': variance,
+        if (cashierName != null && cashierName!.isNotEmpty)
+          'cashier_name': cashierName,
+        if (notes != null && notes!.isNotEmpty) 'notes': notes,
+      };
+}
+
+class PartyModel {
+  final String id;
+  final String category;
+  final String name;
+  final String? phone;
+  final String? address;
+  final double currentDue;
+
+  const PartyModel({
+    required this.id,
+    this.category = 'TECHNICAL_SUPPLIER',
+    required this.name,
+    this.phone,
+    this.address,
+    this.currentDue = 0,
+  });
+
+  factory PartyModel.fromJson(Map<String, dynamic> j) => PartyModel(
+        id: (j['id'] ?? '').toString(),
+        category: (j['category'] ?? 'TECHNICAL_SUPPLIER').toString(),
+        name: (j['name'] ?? '').toString(),
+        phone: j['phone']?.toString(),
+        address: j['address']?.toString(),
+        currentDue: _toDouble(j['current_due']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'category': category,
+        'name': name,
+        if (phone != null && phone!.isNotEmpty) 'phone': phone,
+        if (address != null && address!.isNotEmpty) 'address': address,
+        'current_due': currentDue,
+      };
+}
+
+class AgentModel {
+  final String id;
+  final String code;
+  final String name;
+  final String phone;
+  final double commissionRate;
+  final String status;
+
+  const AgentModel({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.phone,
+    this.commissionRate = 10,
+    this.status = 'Active',
+  });
+
+  factory AgentModel.fromJson(Map<String, dynamic> j) => AgentModel(
+        id: (j['id'] ?? '').toString(),
+        code: (j['code'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        commissionRate: _toDouble(j['commission_rate']),
+        status: (j['status'] ?? 'Active').toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'code': code,
+        'name': name,
+        'phone': phone,
+        'commission_rate': commissionRate,
+        'status': status,
+      };
 }
 
 class UserSession {

@@ -196,4 +196,57 @@ class LiveChatService {
       ),
     );
   }
+
+  static Future<String> generateAiReplySuggestion({
+    required AppSettings settings,
+    required String visitorName,
+    required String lastUserMessage,
+  }) async {
+    // Check if Gemini API key exists inside WA_Config_Sync
+    try {
+      final (_, cfg) = await fetchGlobalReplyMode(settings);
+      final geminiKey = (cfg['geminiApiKey'] ?? cfg['aiApiKey'] ?? '')
+          .toString()
+          .trim();
+      if (geminiKey.isNotEmpty) {
+        final uri = Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$geminiKey');
+        final res = await http
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'contents': [
+                  {
+                    'parts': [
+                      {
+                        'text':
+                            'You are a warm, polite Nepali vocational training counselor at Prabidhik School / Global Era Technical School, Jorpati, Kathmandu (CTEVT Accredited). Reply in natural Nepali (Devanagari) in 2-3 short sentences to "$visitorName" who asked: "$lastUserMessage". Ask for their name & phone number if they want seat booking.'
+                      }
+                    ]
+                  }
+                ]
+              }),
+            )
+            .timeout(const Duration(seconds: 15));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final text = data['candidates']?[0]?['content']?['parts']?[0]?['text']
+              ?.toString()
+              .trim();
+          if (text != null && text.isNotEmpty) return text;
+        }
+      }
+    } catch (_) {}
+
+    // Intelligent course-aware Nepali counselor fallback
+    final q = lastUserMessage.toLowerCase();
+    if (q.contains('fee') || q.contains('kati') || q.contains('पैसा') || q.contains('शुल्क') || q.contains('हजार')) {
+      return 'नमस्ते $visitorName ज्यू! हाम्रो CTEVT मान्यता प्राप्त तालिममा किस्ताबन्दी र छात्रवृत्ति सुविधा पनि उपलब्ध छ। कृपया तपाईंलाई कुन तालिममा रुचि छ र तपाईंको फोन नम्बर पठाउनुहोस्, हाम्रो काउन्सिलरले तुरुन्तै कल गरेर पूरा विवरण दिनुहुनेछ।';
+    }
+    if (q.contains('location') || q.contains('kaha') || q.contains('ठेगाना') || q.contains('कहाँ')) {
+      return 'नमस्ते $visitorName ज्यू! हाम्रो इन्स्टिच्युट जोरपाटी (Jorpati), गोकर्णेश्वर, काठमाडौँमा रहेको छ। भिजिटको समय मिलाउन कृपया आफ्नो फोन नम्बर पठाउनुहोस् वा 9803614574 मा कल गर्नुहोस्।';
+    }
+    return 'नमस्ते $visitorName ज्यू! प्राविधिक स्कूल जोरपाटी (Global Era Technical School) मा स्वागत छ। नयाँ ब्याचको समय र सिट सुरक्षित गर्न कृपया तपाईंलाई चासो भएको तालिम र फोन नम्बर पठाउनुहोस्।';
+  }
 }

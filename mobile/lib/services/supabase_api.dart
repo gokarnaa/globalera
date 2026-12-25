@@ -300,6 +300,10 @@ class SupabaseApi {
     return rows.map(SyllabusModel.fromJson).toList();
   }
 
+  Future<void> upsertSyllabus(SyllabusModel s) =>
+      _upsertRow('syllabi', s.toJson());
+  Future<void> deleteSyllabus(String id) => _deleteRow('syllabi', id);
+
   Future<List<WorkPlanModel>> fetchWorkPlans() async {
     final rows = await _getList('work_plans', order: 'plan_date.desc', limit: 250);
     return rows.map(WorkPlanModel.fromJson).toList();
@@ -364,6 +368,69 @@ class SupabaseApi {
         await _getList('audit_logs', order: 'timestamp.desc', limit: 120);
     return rows.map(AuditLogModel.fromJson).toList();
   }
+
+  // ---- PHASE 3: OCCUPATIONS, ADMISSIONS, LESSON PLANS, PAYOUTS, CASH CLOSING, PARTIES, AGENTS ----
+  Future<List<OccupationModel>> fetchOccupations() async {
+    final rows = await _getList('occupations', order: 'name.asc', limit: 150);
+    return rows.map(OccupationModel.fromJson).toList();
+  }
+
+  Future<void> upsertOccupation(OccupationModel o) =>
+      _upsertRow('occupations', o.toJson());
+  Future<void> deleteOccupation(String id) => _deleteRow('occupations', id);
+
+  Future<List<AdmissionModel>> fetchAdmissions() async {
+    final rows =
+        await _getList('admissions', order: 'agreement_date.desc', limit: 200);
+    return rows.map(AdmissionModel.fromJson).toList();
+  }
+
+  Future<void> upsertAdmission(AdmissionModel a) =>
+      _upsertRow('admissions', a.toJson());
+
+  Future<List<LessonPlanModel>> fetchLessonPlans() async {
+    final rows =
+        await _getList('lesson_plans', order: 'created_at.desc', limit: 200);
+    return rows.map(LessonPlanModel.fromJson).toList();
+  }
+
+  Future<void> upsertLessonPlan(LessonPlanModel lp) =>
+      _upsertRow('lesson_plans', lp.toJson());
+  Future<void> deleteLessonPlan(String id) => _deleteRow('lesson_plans', id);
+
+  Future<List<TrainerPayoutModel>> fetchTrainerPayouts() async {
+    final rows =
+        await _getList('trainer_payouts', order: 'payout_date.desc', limit: 150);
+    return rows.map(TrainerPayoutModel.fromJson).toList();
+  }
+
+  Future<void> upsertTrainerPayout(TrainerPayoutModel tp) =>
+      _upsertRow('trainer_payouts', tp.toJson());
+
+  Future<List<CashClosingModel>> fetchCashClosings() async {
+    final rows =
+        await _getList('cash_closings', order: 'closing_date.desc', limit: 100);
+    return rows.map(CashClosingModel.fromJson).toList();
+  }
+
+  Future<void> upsertCashClosing(CashClosingModel cc) =>
+      _upsertRow('cash_closings', cc.toJson());
+
+  Future<List<PartyModel>> fetchParties() async {
+    final rows = await _getList('parties', order: 'name.asc', limit: 150);
+    return rows.map(PartyModel.fromJson).toList();
+  }
+
+  Future<void> upsertParty(PartyModel p) => _upsertRow('parties', p.toJson());
+  Future<void> deleteParty(String id) => _deleteRow('parties', id);
+
+  Future<List<AgentModel>> fetchAgents() async {
+    final rows = await _getList('agents', order: 'name.asc', limit: 150);
+    return rows.map(AgentModel.fromJson).toList();
+  }
+
+  Future<void> upsertAgent(AgentModel a) => _upsertRow('agents', a.toJson());
+  Future<void> deleteAgent(String id) => _deleteRow('agents', id);
 
   Future<bool> ping() async {
     final res = await http

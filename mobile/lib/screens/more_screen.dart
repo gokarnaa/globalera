@@ -6,6 +6,7 @@ import '../utils/nepali_date_helper.dart';
 import 'academics_screen.dart';
 import 'admin_modules_screen.dart';
 import 'attendance_screen.dart';
+import 'complete_erp_modules_screen.dart';
 import 'map_screen.dart';
 import 'placements_reports_screen.dart';
 import 'settings_screen.dart';
@@ -40,6 +41,39 @@ class MoreScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                       builder: (_) => _CoursesBatchesPage(settings: settings)),
+                ),
+          ),
+          (
+            'Occupations Master',
+            'Manage vocational trade categories & codes',
+            Icons.category_rounded,
+            const Color(0xFF0284C7),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => OccupationsScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Admissions & Fee Agreements',
+            'Formal enrollment contracts & installment plans',
+            Icons.how_to_reg_rounded,
+            const Color(0xFF059669),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AdmissionsScreen(settings: settings)),
+                ),
+          ),
+          (
+            'CTEVT Lesson Plans',
+            '4-step instructional objectives & assessments',
+            Icons.assignment_rounded,
+            const Color(0xFF6366F1),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => LessonPlanScreen(settings: settings)),
                 ),
           ),
           (
@@ -137,6 +171,29 @@ class MoreScreen extends StatelessWidget {
                   MaterialPageRoute(
                       builder: (_) =>
                           ExpensesFinanceScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Payouts, Cash Closing & Vendors',
+            'Trainer payouts, daily counter cash & suppliers',
+            Icons.point_of_sale_rounded,
+            const Color(0xFF0F766E),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          FinanceFullSuiteScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Referral Partners / Agents',
+            'Track referral agents & commission rates',
+            Icons.handshake_rounded,
+            const Color(0xFF9333EA),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AgentsScreen(settings: settings)),
                 ),
           ),
           (
@@ -590,10 +647,26 @@ class _PaymentsPageState extends State<_PaymentsPage> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         '${p.receiptNo} • ${p.paymentMethod} • ${NepaliDateHelper.toBsShort(p.paymentDate)} BS'),
-                    trailing: Text('NPR ${nf.format(p.netAmount)}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF059669))),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('NPR ${nf.format(p.netAmount)}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF059669))),
+                        if (st != null && st.phone.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Share Receipt on WhatsApp',
+                            icon: const Icon(Icons.chat_rounded,
+                                color: Color(0xFF16A34A), size: 20),
+                            onPressed: () => QuickActions.whatsApp(
+                              st.phone,
+                              message:
+                                  'Global Era Technical School Fee Receipt\nReceipt No: ${p.receiptNo}\nStudent: ${st.name} (${st.tgid})\nAmount Paid: NPR ${nf.format(p.netAmount)}\nMethod: ${p.paymentMethod}\nDate: ${NepaliDateHelper.toBsShort(p.paymentDate)} BS\nThank you!',
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 );
               },
