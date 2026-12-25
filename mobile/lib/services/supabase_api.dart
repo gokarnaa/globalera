@@ -443,6 +443,12 @@ class SupabaseApi {
   Future<void> upsertAgent(AgentModel a) => _upsertRow('agents', a.toJson());
   Future<void> deleteAgent(String id) => _deleteRow('agents', id);
 
+  Future<List<JobOpeningModel>> fetchJobOpenings() async {
+    final rows =
+        await _getList('job_openings', order: 'created_at.desc', limit: 100);
+    return rows.map(JobOpeningModel.fromJson).toList();
+  }
+
   Future<bool> ping() async {
     final res = await http
         .get(_uri('system_settings', {'select': 'id', 'limit': '1'}),

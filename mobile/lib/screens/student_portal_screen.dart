@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../utils/nepali_date_helper.dart';
+import 'admin_modules_screen.dart';
+import 'map_screen.dart';
 import 'settings_screen.dart';
 
 class StudentPortalScreen extends StatefulWidget {
@@ -14,6 +16,8 @@ class StudentPortalScreen extends StatefulWidget {
 }
 
 class _StudentPortalScreenState extends State<StudentPortalScreen> {
+  static const String _institutePhone = '9803614574';
+
   int _tab = 0;
   bool _loading = true;
   String? _error;
@@ -24,6 +28,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   List<PaymentModel> _myPayments = [];
   List<CertificateModel> _myCertificates = [];
   List<NoticeModel> _notices = [];
+  List<SyllabusModel> _mySyllabi = [];
+  List<EvaluationModel> _myEvaluations = [];
+  List<OjtRecordModel> _myOjts = [];
+  List<JobOpeningModel> _openJobs = [];
+  List<EmployerModel> _employers = [];
 
   @override
   void initState() {
@@ -51,6 +60,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         api.fetchPayments(),
         api.fetchCertificates(),
         api.fetchNotices(),
+        api.fetchSyllabi(),
+        api.fetchEvaluations(),
+        api.fetchOjts(),
+        api.fetchJobOpenings(),
+        api.fetchEmployers(),
       ]);
 
       final students = res[0] as List<StudentModel>;
@@ -59,6 +73,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       final payments = res[3] as List<PaymentModel>;
       final certs = res[4] as List<CertificateModel>;
       final notices = res[5] as List<NoticeModel>;
+      final syllabi = res[6] as List<SyllabusModel>;
+      final evals = res[7] as List<EvaluationModel>;
+      final ojts = res[8] as List<OjtRecordModel>;
+      final jobs = res[9] as List<JobOpeningModel>;
+      final employers = res[10] as List<EmployerModel>;
 
       StudentModel? me;
       if (session.studentId != null && session.studentId!.isNotEmpty) {
@@ -68,8 +87,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           .where((s) => _clean10(s.phone) == _clean10(session.phone))
           .firstOrNull;
 
-      final attendance =
-          me != null ? await api.fetchStudentAttendance(me.id) : <AttendanceModel>[];
+      final attendance = me != null
+          ? await api.fetchStudentAttendance(me.id)
+          : <AttendanceModel>[];
 
       final group = me?.groupId == null
           ? null
@@ -93,6 +113,16 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         _notices = notices
             .where((n) => n.targetRole == 'ALL' || n.targetRole == 'STUDENT')
             .toList();
+        _mySyllabi = course == null
+            ? syllabi
+            : syllabi.where((s) => s.courseId == course.id).toList();
+        _myEvaluations = me == null
+            ? []
+            : evals.where((e) => e.studentId == me!.id).toList();
+        _myOjts =
+            me == null ? [] : ojts.where((o) => o.studentId == me!.id).toList();
+        _openJobs = jobs.where((j) => j.status == 'Open').toList();
+        _employers = employers;
         _loading = false;
       });
     } catch (e) {
@@ -120,7 +150,119 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
 
     Widget body;
     if (_tab == 4) {
-      body = SettingsScreen(settings: widget.settings);
+      // Tab 4: Student More Hub (Holidays, Notices, Campus Map, Helpdesk, Settings)
+      body = ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Institute Helpdesk (Prabidhik School)',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  const SizedBox(height: 4),
+                  const Text('Jorpati, Gokarneshwor, Kathmandu • $_institutePhone'),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => QuickActions.call(_institutePhone),
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                          label: const Text('Call Office'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => QuickActions.whatsApp(
+                            _institutePhone,
+                            message:
+                                'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I need help regarding my training.',
+                          ),
+                          icon: const Icon(Icons.chat_rounded, size: 18),
+                          label: const Text('WhatsApp'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: const Icon(Icons.event_busy_rounded,
+                  color: Color(0xFFD97706)),
+              title: const Text('Academic Calendar & Holidays',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('View BS+AD institute holidays'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => HolidaysScreen(
+                          settings: widget.settings,
+                          readOnly: true,
+                        )),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: const Icon(Icons.campaign_rounded,
+                  color: Color(0xFFEA580C)),
+              title: const Text('Notice Board',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('All official announcements'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => NoticesScreen(
+                          settings: widget.settings,
+                          readOnly: true,
+                        )),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading:
+                  const Icon(Icons.map_rounded, color: Color(0xFF0D9488)),
+              title: const Text('Campus & OJT Map',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Directions & OJT locations'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MapScreen()),
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              leading: const Icon(Icons.settings_rounded),
+              title: const Text('Settings, Themes, PIN & Logout',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => SettingsScreen(settings: widget.settings)),
+              ),
+            ),
+          ),
+        ],
+      );
     } else if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
@@ -204,7 +346,8 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                   const SizedBox(height: 10),
                   Text(
                     NepaliDateHelper.formatDualToday(),
-                    style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                    style:
+                        const TextStyle(color: Colors.white60, fontSize: 11.5),
                   ),
                 ],
               ),
@@ -273,7 +416,8 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               Card(
                 child: ListTile(
                   leading: Icon(Icons.groups_rounded, color: cs.primary),
-                  title: Text('Batch ${_myGroup!.groupCode} • Shift ${_myGroup!.shift}',
+                  title: Text(
+                      'Batch ${_myGroup!.groupCode} • Shift ${_myGroup!.shift}',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(
                       '${_myGroup!.startTime} - ${_myGroup!.endTime} • Start ${NepaliDateHelper.toBsShort(_myGroup!.startDate)} BS'),
@@ -292,7 +436,8 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       leading: Icon(Icons.campaign_rounded,
-                          color: n.isUrgent ? Colors.redAccent : Colors.amber[800]),
+                          color:
+                              n.isUrgent ? Colors.redAccent : Colors.amber[800]),
                       title: Text(n.title,
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(n.content),
@@ -378,6 +523,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         ),
       );
     } else if (_tab == 2) {
+      // MY FEES TAB
       body = RefreshIndicator(
         onRefresh: _load,
         child: _myPayments.isEmpty
@@ -411,47 +557,184 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               ),
       );
     } else {
-      body = RefreshIndicator(
-        onRefresh: _load,
-        child: _myCertificates.isEmpty
-            ? ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('No certificate issued yet.')),
+      // TAB 3: ACADEMICS, CERTIFICATES, OJT & JOBS
+      body = DefaultTabController(
+        length: 3,
+        child: Column(
+          children: [
+            const TabBar(
+              tabs: [
+                Tab(text: 'Syllabus'),
+                Tab(text: 'Certificates'),
+                Tab(text: 'OJT & Jobs'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  // Sub-tab 1: Syllabus & Competency Mastery
+                  _mySyllabi.isEmpty
+                      ? const Center(child: Text('No syllabus units yet.'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _mySyllabi.length,
+                          itemBuilder: (_, i) {
+                            final s = _mySyllabi[i];
+                            final ev = _myEvaluations
+                                .where((e) => e.syllabusId == s.id)
+                                .firstOrNull;
+                            final mastered = ev?.mastered == true;
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  backgroundColor: mastered
+                                      ? const Color(0xFFDCFCE7)
+                                      : null,
+                                  child: Text('U${s.unitNo}',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: mastered
+                                              ? const Color(0xFF15803D)
+                                              : null)),
+                                ),
+                                title: Text(s.title,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                                subtitle: Text(
+                                    'Theory ${s.theoryHours}h + Practical ${s.practicalHours}h (${s.totalHours}h)'),
+                                trailing: Chip(
+                                  label: Text(
+                                    mastered ? 'Mastered' : 'Learning',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: mastered
+                                          ? const Color(0xFF15803D)
+                                          : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                  // Sub-tab 2: Issued Certificates
+                  _myCertificates.isEmpty
+                      ? const Center(
+                          child: Text('No certificate issued yet.'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _myCertificates.length,
+                          itemBuilder: (_, i) {
+                            final c = _myCertificates[i];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: const Icon(
+                                    Icons.workspace_premium_rounded,
+                                    color: Color(0xFFD97706)),
+                                title: Text(c.certificateNo,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800)),
+                                subtitle: Text(
+                                    'Issued: ${NepaliDateHelper.toBsShort(c.issueDate)} BS • ${c.gradeDivision}'),
+                                trailing: Chip(label: Text(c.status)),
+                              ),
+                            );
+                          },
+                        ),
+
+                  // Sub-tab 3: My OJT & Open Job Opportunities
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Text('My OJT Placement (${_myOjts.length})',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      if (_myOjts.isEmpty)
+                        const Card(
+                          child: ListTile(
+                              title: Text('No OJT assigned yet.')),
+                        )
+                      else
+                        ..._myOjts.map((o) {
+                          final emp = _employers
+                              .where((e) => e.id == o.employerId)
+                              .firstOrNull;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.work_rounded,
+                                  color: Color(0xFF7C3AED)),
+                              title: Text(emp?.name ?? 'Host Industry',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800)),
+                              subtitle: Text(
+                                  '${NepaliDateHelper.toBsShort(o.startDate)} → ${NepaliDateHelper.toBsShort(o.endDate)} BS'),
+                              trailing: Chip(label: Text(o.status)),
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 14),
+                      Text('Open Job Opportunities (${_openJobs.length})',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      if (_openJobs.isEmpty)
+                        const Card(
+                          child: ListTile(
+                              title: Text('No open job postings right now.')),
+                        )
+                      else
+                        ..._openJobs.map((j) {
+                          final emp = _employers
+                              .where((e) => e.id == j.employerId)
+                              .firstOrNull;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(j.title,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800)),
+                              subtitle: Text(
+                                  '${emp?.name ?? ''} • ${j.location ?? ''} • ${j.salaryRange ?? j.employmentType}'),
+                              trailing: TextButton(
+                                onPressed: () => QuickActions.whatsApp(
+                                  _institutePhone,
+                                  message:
+                                      'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I want to apply for the job: ${j.title}.',
+                                ),
+                                child: const Text('Apply'),
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
                 ],
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: _myCertificates.length,
-                itemBuilder: (_, i) {
-                  final c = _myCertificates[i];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: const Icon(Icons.workspace_premium_rounded,
-                          color: Color(0xFFD97706)),
-                      title: Text(c.certificateNo,
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text(
-                          'Issued: ${NepaliDateHelper.toBsShort(c.issueDate)} BS • ${c.gradeDivision}'),
-                      trailing: Chip(label: Text(c.status)),
-                    ),
-                  );
-                },
               ),
+            ),
+          ],
+        ),
       );
     }
 
     return Scaffold(
-      appBar: _tab == 4
-          ? null
-          : AppBar(
-              title: const Text('Student Portal'),
-              actions: [
-                IconButton(
-                    icon: const Icon(Icons.refresh_rounded), onPressed: _load),
-              ],
-            ),
+      appBar: AppBar(
+        title: Text(_tab == 4 ? 'Student Help & More' : 'Student Portal'),
+        actions: [
+          if (_tab != 4)
+            IconButton(
+                icon: const Icon(Icons.refresh_rounded), onPressed: _load),
+        ],
+      ),
       body: body,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -470,13 +753,13 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
               selectedIcon: Icon(Icons.receipt_long_rounded),
               label: 'My Fees'),
           NavigationDestination(
-              icon: Icon(Icons.workspace_premium_outlined),
-              selectedIcon: Icon(Icons.workspace_premium_rounded),
-              label: 'Certs'),
+              icon: Icon(Icons.school_outlined),
+              selectedIcon: Icon(Icons.school_rounded),
+              label: 'Learning'),
           NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings_rounded),
-              label: 'Settings'),
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: 'More'),
         ],
       ),
     );

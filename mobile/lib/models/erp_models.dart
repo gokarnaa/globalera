@@ -1362,6 +1362,42 @@ class AgentModel {
       };
 }
 
+class JobOpeningModel {
+  final String id;
+  final String? employerId;
+  final String title;
+  final String? location;
+  final String? salaryRange;
+  final String employmentType;
+  final int vacancies;
+  final String? deadline;
+  final String status;
+
+  const JobOpeningModel({
+    required this.id,
+    this.employerId,
+    required this.title,
+    this.location,
+    this.salaryRange,
+    this.employmentType = 'Full-Time',
+    this.vacancies = 1,
+    this.deadline,
+    this.status = 'Open',
+  });
+
+  factory JobOpeningModel.fromJson(Map<String, dynamic> j) => JobOpeningModel(
+        id: (j['id'] ?? '').toString(),
+        employerId: j['employer_id']?.toString(),
+        title: (j['title'] ?? '').toString(),
+        location: j['location']?.toString(),
+        salaryRange: j['salary_range']?.toString(),
+        employmentType: (j['employment_type'] ?? 'Full-Time').toString(),
+        vacancies: _toInt(j['vacancies'], 1),
+        deadline: j['deadline']?.toString(),
+        status: (j['status'] ?? 'Open').toString(),
+      );
+}
+
 class UserSession {
   final String id;
   final String name;
