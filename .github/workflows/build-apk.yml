@@ -36,12 +36,13 @@ jobs:
           cache: true
 
       - name: Decode permanent Android Release Keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release-keystore.p12
-          echo "ANDROID_KEYSTORE_PATH=$PWD/android/release-keystore.p12" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release-keystore.p12
+            echo "ANDROID_KEYSTORE_PATH=$PWD/android/release-keystore.p12" >> "$GITHUB_ENV"
+          fi
 
       - name: Install Flutter dependencies
         run: flutter pub get
