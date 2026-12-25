@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/erp_models.dart';
 import 'supabase_api.dart';
 
 enum AppThemePreset {
@@ -19,21 +21,28 @@ class AppSettings extends ChangeNotifier {
       'https://yycybsmwuixixfmocrcz.supabase.co';
   static const String defaultSupabaseAnonKey =
       'sb_publishable_e8g5bAQNbCGpuI3aC0P1SA_Lb02m1cO';
-  static const String defaultOtaApiBase = '';
+  static const String defaultOtaApiBase = 'https://globalera.com.np';
 
   AppThemePreset _themePreset = AppThemePreset.lightBrand;
   String _supabaseUrl = defaultSupabaseUrl;
   String _supabaseAnonKey = defaultSupabaseAnonKey;
   String _otaApiBase = defaultOtaApiBase;
   bool _biometricEnabled = false;
-  String _privacyPin = '1234';
+  bool _pinLockEnabled = true;
+  String _privacyPin = '';
+  UserSession? _session;
 
   AppThemePreset get themePreset => _themePreset;
   String get supabaseUrl => _supabaseUrl;
   String get supabaseAnonKey => _supabaseAnonKey;
   String get otaApiBase => _otaApiBase;
   bool get biometricEnabled => _biometricEnabled;
+  bool get pinLockEnabled => _pinLockEnabled;
   String get privacyPin => _privacyPin;
+  UserSession? get session => _session;
+  bool get isLoggedIn => _session != null;
+  bool get shouldShowLockOnLaunch =>
+      _session != null && (_biometricEnabled || (_pinLockEnabled && _privacyPin.length == 4));
 
   SupabaseApi get api => SupabaseApi(
         baseUrl: _supabaseUrl,
@@ -45,7 +54,7 @@ class AppSettings extends ChangeNotifier {
       seedColor: _themePreset.seedColor,
       brightness: _themePreset.brightness,
     );
-    Color? scaffoldBg;
+    Color scaffoldBg;
     if (_themePreset == AppThemePreset.sand) {
       scaffoldBg = const Color(0xFFFBF7F0);
     } else if (_themePreset == AppThemePreset.navy) {
@@ -87,9 +96,47 @@ class AppSettings extends ChangeNotifier {
     _supabaseUrl = prefs.getString('supabase_url') ?? defaultSupabaseUrl;
     _supabaseAnonKey =
         prefs.getString('supabase_anon_key') ?? defaultSupabaseAnonKey;
-    _otaApiBase = prefs.getString('ota_api_base') ?? defaultOtaApiBase;
+    final savedOta = prefs.getString('ota_api_base');
+    _otaApiBase = (savedOta == null || savedOta.trim().isEmpty)
+        ? defaultOtaApiBase
+        : savedOta.trim();
     _biometricEnabled = prefs.getBool('biometric_enabled') ?? false;
-    _privacyPin = prefs.getString('privacy_pin') ?? '1234';
+    _pinLockEnabled = prefs.getBool('pin_lock_enabled') ?? true;
+    _privacyPin = prefs.getString('privacy_pin') ?? '';
+
+    final rawSession = prefs.getString('user_session_json');
+    if (rawSession != null && rawSession.isNotEmpty) {
+      try {
+        _session = UserSession.fromJson(
+            jsonDecode(rawSession) as Map<String, dynamic>);
+      } catch (_) {
+        _session = null;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> completeFirstTimeLogin({
+    required UserSession session,
+    required String pin,
+    required bool enableBiometric,
+  }) async {
+    _session = session;
+    _privacyPin = pin;
+    _pinLockEnabled = pin.length == 4;
+    _biometricEnabled = enableBiometric;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_session_json', jsonEncode(session.toJson()));
+    await prefs.setString('privacy_pin', _privacyPin);
+    await prefs.setBool('pin_lock_enabled', _pinLockEnabled);
+    await prefs.setBool('biometric_enabled', _biometricEnabled);
+    notifyListeners();
+  }
+
+  Future<void> logout() async {
+    _session = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('user_session_json');
     notifyListeners();
   }
 
@@ -110,7 +157,8 @@ class AppSettings extends ChangeNotifier {
     _supabaseAnonKey = supabaseAnonKey.trim().isEmpty
         ? defaultSupabaseAnonKey
         : supabaseAnonKey.trim();
-    _otaApiBase = otaApiBase.trim();
+    _otaApiBase =
+        otaApiBase.trim().isEmpty ? defaultOtaApiBase : otaApiBase.trim();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('supabase_url', _supabaseUrl);
     await prefs.setString('supabase_anon_key', _supabaseAnonKey);
@@ -120,14 +168,17 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> updateSecurity({
     required bool biometricEnabled,
+    bool? pinLockEnabled,
     String? privacyPin,
   }) async {
     _biometricEnabled = biometricEnabled;
+    if (pinLockEnabled != null) _pinLockEnabled = pinLockEnabled;
     if (privacyPin != null && privacyPin.length == 4) {
       _privacyPin = privacyPin;
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('biometric_enabled', _biometricEnabled);
+    await prefs.setBool('pin_lock_enabled', _pinLockEnabled);
     await prefs.setString('privacy_pin', _privacyPin);
     notifyListeners();
   }

@@ -388,6 +388,54 @@ class TrainerModel {
       );
 }
 
+class UserSession {
+  final String id;
+  final String name;
+  final String phone;
+  final String role; // ADMIN | STAFF | TRAINER | STUDENT
+  final String title;
+  final String? trainerId;
+  final String? studentId;
+  final String? specialization;
+
+  const UserSession({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.role,
+    this.title = '',
+    this.trainerId,
+    this.studentId,
+    this.specialization,
+  });
+
+  bool get isAdminOrStaff => role == 'ADMIN' || role == 'STAFF';
+  bool get isTrainer => role == 'TRAINER';
+  bool get isStudent => role == 'STUDENT';
+
+  factory UserSession.fromJson(Map<String, dynamic> j) => UserSession(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? 'User').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        role: (j['role'] ?? 'STUDENT').toString().toUpperCase(),
+        title: (j['title'] ?? '').toString(),
+        trainerId: j['trainerId']?.toString() ?? j['trainer_id']?.toString(),
+        studentId: j['studentId']?.toString() ?? j['student_id']?.toString(),
+        specialization: j['specialization']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'phone': phone,
+        'role': role,
+        'title': title,
+        'trainerId': trainerId,
+        'studentId': studentId,
+        'specialization': specialization,
+      };
+}
+
 class AppReleaseInfo {
   final String version;
   final int versionCode;

@@ -109,6 +109,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.settings.session != null) ...[
+            Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  child: Text(
+                    widget.settings.session!.name.isNotEmpty
+                        ? widget.settings.session!.name[0].toUpperCase()
+                        : 'U',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                title: Text(widget.settings.session!.name,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                    '${widget.settings.session!.role} • ${widget.settings.session!.phone}'),
+                trailing: OutlinedButton.icon(
+                  icon: const Icon(Icons.logout_rounded, size: 18),
+                  label: const Text('Logout'),
+                  onPressed: () async {
+                    await widget.settings.logout();
+                    if (context.mounted && Navigator.of(context).canPop()) {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                    }
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+
           // 1. Themes
           Text('App Theme (4 Material 3 Themes)',
               style: Theme.of(context)

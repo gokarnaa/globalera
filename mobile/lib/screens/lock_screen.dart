@@ -5,11 +5,13 @@ import '../services/app_settings.dart';
 class LockScreen extends StatefulWidget {
   final AppSettings settings;
   final VoidCallback onUnlocked;
+  final VoidCallback onForgotPin;
 
   const LockScreen({
     super.key,
     required this.settings,
     required this.onUnlocked,
+    required this.onForgotPin,
   });
 
   @override
@@ -25,7 +27,9 @@ class _LockScreenState extends State<LockScreen> {
   @override
   void initState() {
     super.initState();
-    _tryBiometric();
+    if (widget.settings.biometricEnabled) {
+      _tryBiometric();
+    }
   }
 
   @override
@@ -72,6 +76,8 @@ class _LockScreenState extends State<LockScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final user = widget.settings.session;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -89,19 +95,27 @@ class _LockScreenState extends State<LockScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Global Era ERP',
+                    user?.name ?? 'Global Era ERP',
+                    textAlign: TextAlign.center,
                     style: Theme.of(context)
                         .textTheme
                         .headlineSmall
                         ?.copyWith(fontWeight: FontWeight.w800),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
+                  if (user != null)
+                    Chip(
+                      label: Text('${user.role} • ${user.phone}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 12)),
+                    ),
+                  const SizedBox(height: 8),
                   Text(
-                    'Use fingerprint or enter your 4-digit Privacy PIN',
+                    'Unlock with Fingerprint or your 4-digit PIN',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   TextField(
                     controller: _pinCtrl,
                     keyboardType: TextInputType.number,
@@ -109,7 +123,9 @@ class _LockScreenState extends State<LockScreen> {
                     obscureText: true,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 24, letterSpacing: 12, fontWeight: FontWeight.bold),
+                        fontSize: 24,
+                        letterSpacing: 12,
+                        fontWeight: FontWeight.bold),
                     decoration: InputDecoration(
                       labelText: '4-Digit PIN',
                       errorText: _error,
@@ -125,11 +141,18 @@ class _LockScreenState extends State<LockScreen> {
                       child: const Text('Unlock with PIN'),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _checkingBio ? null : _tryBiometric,
-                    icon: const Icon(Icons.fingerprint_rounded),
-                    label: const Text('Use Fingerprint / Biometric'),
+                  if (widget.settings.biometricEnabled) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _checkingBio ? null : _tryBiometric,
+                      icon: const Icon(Icons.fingerprint_rounded),
+                      label: const Text('Use Fingerprint / Biometric'),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  TextButton(
+                    onPressed: widget.onForgotPin,
+                    child: const Text('Forgot PIN / Switch Account (SMS OTP)'),
                   ),
                 ],
               ),

@@ -3,8 +3,11 @@ import 'screens/attendance_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/leads_screen.dart';
 import 'screens/lock_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/more_screen.dart';
+import 'screens/student_portal_screen.dart';
 import 'screens/students_screen.dart';
+import 'screens/trainer_portal_screen.dart';
 import 'services/app_settings.dart';
 import 'services/ota_service.dart';
 import 'widgets/ota_update_dialog.dart';
@@ -49,7 +52,7 @@ class _RootShellState extends State<_RootShell> {
   @override
   void initState() {
     super.initState();
-    _unlocked = !widget.settings.biometricEnabled;
+    _unlocked = !widget.settings.shouldShowLockOnLaunch;
     WidgetsBinding.instance.addPostFrameCallback((_) => _silentOtaCheck());
   }
 
@@ -68,13 +71,37 @@ class _RootShellState extends State<_RootShell> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.settings.biometricEnabled && !_unlocked) {
-      return LockScreen(
+    // 1) First-time login via Aakash SMS OTP
+    if (!widget.settings.isLoggedIn) {
+      return LoginScreen(
         settings: widget.settings,
-        onUnlocked: () => setState(() => _unlocked = true),
+        onLoginComplete: () => setState(() => _unlocked = true),
       );
     }
 
+    // 2) Returning user: Biometric / 4-Digit PIN Gate
+    if (widget.settings.shouldShowLockOnLaunch && !_unlocked) {
+      return LockScreen(
+        settings: widget.settings,
+        onUnlocked: () => setState(() => _unlocked = true),
+        onForgotPin: () async {
+          await widget.settings.logout();
+          if (mounted) setState(() => _unlocked = false);
+        },
+      );
+    }
+
+    final session = widget.settings.session!;
+
+    // 3) Role-Based Portals
+    if (session.isStudent) {
+      return StudentPortalScreen(settings: widget.settings);
+    }
+    if (session.isTrainer) {
+      return TrainerPortalScreen(settings: widget.settings);
+    }
+
+    // 4) ADMIN / STAFF Full 5-Tab Management Suite
     final screens = [
       DashboardScreen(
         settings: widget.settings,
