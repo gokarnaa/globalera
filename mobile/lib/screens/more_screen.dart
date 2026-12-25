@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../utils/nepali_date_helper.dart';
+import 'admin_modules_screen.dart';
+import 'attendance_screen.dart';
 import 'map_screen.dart';
 import 'settings_screen.dart';
 
@@ -12,164 +14,347 @@ class MoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [
+    final sections = [
       (
-        'Courses & Batches',
-        'CTEVT curricula, hours, fees & active batches',
-        Icons.menu_book_rounded,
-        const Color(0xFF2563EB),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => _CoursesBatchesPage(settings: settings)),
-            ),
+        'ACADEMICS & OPERATIONS',
+        [
+          (
+            'Daily Attendance',
+            'Mark P / L / A per batch with BS+AD date',
+            Icons.fact_check_rounded,
+            const Color(0xFF059669),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AttendanceScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Courses & Batches',
+            'Manage CTEVT curricula, hours, fees & batches',
+            Icons.menu_book_rounded,
+            const Color(0xFF2563EB),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _CoursesBatchesPage(settings: settings)),
+                ),
+          ),
+          (
+            'Trainers Directory',
+            'Instructors CRUD + 1-tap Call & WhatsApp',
+            Icons.badge_rounded,
+            const Color(0xFF7C3AED),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _TrainersPage(settings: settings)),
+                ),
+          ),
+          (
+            'Academic Calendar & Holidays',
+            'Dual BS+AD holiday schedule',
+            Icons.event_busy_rounded,
+            const Color(0xFFD97706),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => HolidaysScreen(settings: settings)),
+                ),
+          ),
+        ],
       ),
       (
-        'Fee Payments & Receipts',
-        'View receipts & record new fee collection',
-        Icons.receipt_long_rounded,
-        const Color(0xFF059669),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => _PaymentsPage(settings: settings)),
-            ),
+        'FINANCE & CERTIFICATES',
+        [
+          (
+            'Fee Payments & Receipts',
+            'View receipts & collect trainee fees',
+            Icons.receipt_long_rounded,
+            const Color(0xFF059669),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _PaymentsPage(settings: settings)),
+                ),
+          ),
+          (
+            'Expenses & Finance Summary',
+            'Income vs Expense KPIs & operating expenses',
+            Icons.account_balance_wallet_rounded,
+            const Color(0xFFDC2626),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          ExpensesFinanceScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Issued Certificates',
+            'Verified CTEVT certificates & issue dates',
+            Icons.workspace_premium_rounded,
+            const Color(0xFFD97706),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _CertificatesPage(settings: settings)),
+                ),
+          ),
+        ],
       ),
       (
-        'Issued Certificates',
-        'Verified CTEVT certificates & issue dates',
-        Icons.workspace_premium_rounded,
-        const Color(0xFFD97706),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => _CertificatesPage(settings: settings)),
-            ),
-      ),
-      (
-        'Trainers Directory',
-        'Instructors with 1-tap Call & WhatsApp',
-        Icons.badge_rounded,
-        const Color(0xFF7C3AED),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => _TrainersPage(settings: settings)),
-            ),
-      ),
-      (
-        'Campus & OJT Map',
-        'Built-in Map / Satellite / Hybrid / Terrain & Search',
-        Icons.map_rounded,
-        const Color(0xFF0D9488),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MapScreen()),
-            ),
-      ),
-      (
-        'Settings, Themes & OTA Update',
-        '4 Themes, Fingerprint/PIN lock, Server URL & APK Update',
-        Icons.settings_rounded,
-        const Color(0xFF475569),
-        () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => SettingsScreen(settings: settings)),
-            ),
+        'COMMUNICATION & SYSTEM',
+        [
+          (
+            'Aakash SMS Broadcast',
+            'Send instant SMS via Aakash SMS gateway',
+            Icons.sms_rounded,
+            const Color(0xFF0284C7),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => SmsBroadcastScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Notice Board',
+            'Publish notices for Students, Trainers & Staff',
+            Icons.campaign_rounded,
+            const Color(0xFFEA580C),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => NoticesScreen(settings: settings)),
+                ),
+          ),
+          (
+            'User Access & OTP Portals',
+            'Manage Admin, Staff, Trainer & Student logins',
+            Icons.admin_panel_settings_rounded,
+            const Color(0xFF4F46E5),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => UsersAccessScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Campus & OJT Map',
+            'Built-in Map / Satellite / Hybrid / Terrain & Search',
+            Icons.map_rounded,
+            const Color(0xFF0D9488),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MapScreen()),
+                ),
+          ),
+          (
+            'Settings, Themes & OTA Update',
+            '4 Themes, Fingerprint/PIN lock, Logout & APK Update',
+            Icons.settings_rounded,
+            const Color(0xFF475569),
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => SettingsScreen(settings: settings)),
+                ),
+          ),
+        ],
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('More Modules')),
-      body: ListView.separated(
+      appBar: AppBar(title: const Text('All Admin Modules')),
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (_, i) {
-          final item = items[i];
-          return Card(
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              leading: CircleAvatar(
-                backgroundColor: item.$4.withValues(alpha: 0.14),
-                child: Icon(item.$3, color: item.$4),
+        children: [
+          for (final sec in sections) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+              child: Text(
+                sec.$1,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
               ),
-              title: Text(item.$1,
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(item.$2),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: item.$5,
             ),
-          );
-        },
+            ...sec.$2.map((item) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: item.$4.withValues(alpha: 0.14),
+                      child: Icon(item.$3, color: item.$4),
+                    ),
+                    title: Text(item.$1,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(item.$2),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: item.$5,
+                  ),
+                )),
+            const SizedBox(height: 6),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _CoursesBatchesPage extends StatelessWidget {
+class _CoursesBatchesPage extends StatefulWidget {
   final AppSettings settings;
   const _CoursesBatchesPage({required this.settings});
+
+  @override
+  State<_CoursesBatchesPage> createState() => _CoursesBatchesPageState();
+}
+
+class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
+  bool _loading = true;
+  List<CourseModel> _courses = [];
+  List<TrainingGroupModel> _groups = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final res = await Future.wait([
+      widget.settings.api.fetchCourses(),
+      widget.settings.api.fetchGroups(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _courses = res[0] as List<CourseModel>;
+      _groups = res[1] as List<TrainingGroupModel>;
+      _loading = false;
+    });
+  }
+
+  Future<void> _addCourse() async {
+    final titleCtrl = TextEditingController();
+    final priceCtrl = TextEditingController(text: '15000');
+    final hoursCtrl = TextEditingController(text: '390');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 18,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Add New Course',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Course Title *')),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                      controller: priceCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration:
+                          const InputDecoration(labelText: 'Fee (NPR)')),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                      controller: hoursCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration:
+                          const InputDecoration(labelText: 'Total Hours')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty) return;
+                await widget.settings.api.upsertCourse(CourseModel(
+                  id: 'CRS-${DateTime.now().millisecondsSinceEpoch}',
+                  title: titleCtrl.text.trim(),
+                  price: double.tryParse(priceCtrl.text.trim()) ?? 0,
+                  totalHours: int.tryParse(hoursCtrl.text.trim()) ?? 390,
+                ));
+                if (ctx.mounted) Navigator.pop(ctx);
+                _load();
+              },
+              child: const Text('Save Course'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
     return Scaffold(
       appBar: AppBar(title: const Text('Courses & Batches')),
-      body: FutureBuilder(
-        future: Future.wait([
-          settings.api.fetchCourses(),
-          settings.api.fetchGroups(),
-        ]),
-        builder: (_, snap) {
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final courses = snap.data![0] as List<CourseModel>;
-          final groups = snap.data![1] as List<TrainingGroupModel>;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text('Courses (${courses.length})',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              ...courses.map((c) => Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      title: Text(c.title,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${c.level} • ${c.durationValue} ${c.durationUnit} (${c.totalHours} hrs)'),
-                      trailing: Text('NPR ${nf.format(c.price)}',
-                          style: const TextStyle(fontWeight: FontWeight.w800)),
-                    ),
-                  )),
-              const SizedBox(height: 16),
-              Text('Training Batches (${groups.length})',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
-              ...groups.map((g) => Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      title: Text('${g.groupCode} • Shift ${g.shift}',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${g.startTime} - ${g.endTime} • ${NepaliDateHelper.toBsShort(g.startDate)} BS'),
-                      trailing: Chip(label: Text(g.status)),
-                    ),
-                  )),
-            ],
-          );
-        },
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addCourse,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Course'),
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+              children: [
+                Text('Courses (${_courses.length})',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                ..._courses.map((c) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(c.title,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                            '${c.level} • ${c.durationValue} ${c.durationUnit} (${c.totalHours} hrs)'),
+                        trailing: Text('NPR ${nf.format(c.price)}',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    )),
+                const SizedBox(height: 16),
+                Text('Training Batches (${_groups.length})',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                ..._groups.map((g) => Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text('${g.groupCode} • Shift ${g.shift}',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                            '${g.startTime} - ${g.endTime} • ${NepaliDateHelper.toBsShort(g.startDate)} BS'),
+                        trailing: Chip(label: Text(g.status)),
+                      ),
+                    )),
+              ],
+            ),
     );
   }
 }
@@ -274,7 +459,8 @@ class _PaymentsPageState extends State<_PaymentsPage> {
                         final now = DateTime.now();
                         final p = PaymentModel(
                           id: 'PAY-${now.millisecondsSinceEpoch}',
-                          receiptNo: 'RCP-${now.millisecondsSinceEpoch % 100000}',
+                          receiptNo:
+                              'RCP-${now.millisecondsSinceEpoch % 100000}',
                           studentId: studentId,
                           amount: amt,
                           netAmount: amt,
@@ -379,54 +565,136 @@ class _CertificatesPage extends StatelessWidget {
   }
 }
 
-class _TrainersPage extends StatelessWidget {
+class _TrainersPage extends StatefulWidget {
   final AppSettings settings;
   const _TrainersPage({required this.settings});
+
+  @override
+  State<_TrainersPage> createState() => _TrainersPageState();
+}
+
+class _TrainersPageState extends State<_TrainersPage> {
+  bool _loading = true;
+  List<TrainerModel> _trainers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final list = await widget.settings.api.fetchTrainers();
+    if (!mounted) return;
+    setState(() {
+      _trainers = list;
+      _loading = false;
+    });
+  }
+
+  Future<void> _addTrainer() async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final specCtrl = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 18,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Add Certified Trainer',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full Name *')),
+            const SizedBox(height: 10),
+            TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone *')),
+            const SizedBox(height: 10),
+            TextField(
+                controller: specCtrl,
+                decoration:
+                    const InputDecoration(labelText: 'Specialization / Trade')),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty ||
+                    phoneCtrl.text.trim().isEmpty) {
+                  return;
+                }
+                await widget.settings.api.upsertTrainer(TrainerModel(
+                  id: 'TRN-${DateTime.now().millisecondsSinceEpoch}',
+                  name: nameCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  specialization: specCtrl.text.trim(),
+                ));
+                if (ctx.mounted) Navigator.pop(ctx);
+                _load();
+              },
+              child: const Text('Save Trainer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Trainers Directory')),
-      body: FutureBuilder<List<TrainerModel>>(
-        future: settings.api.fetchTrainers(),
-        builder: (_, snap) {
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final list = snap.data!;
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: list.length,
-            itemBuilder: (_, i) {
-              final t = list[i];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: CircleAvatar(
-                      child: Text(t.name.isNotEmpty ? t.name[0] : 'T')),
-                  title: Text(t.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${t.specialization ?? 'Instructor'} • ${t.phone}'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.call_rounded, color: Colors.green),
-                        onPressed: () => QuickActions.call(t.phone),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.chat_rounded,
-                            color: Color(0xFF16A34A)),
-                        onPressed: () => QuickActions.whatsApp(t.phone),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addTrainer,
+        icon: const Icon(Icons.person_add_rounded),
+        label: const Text('Add Trainer'),
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+              itemCount: _trainers.length,
+              itemBuilder: (_, i) {
+                final t = _trainers[i];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                        child: Text(t.name.isNotEmpty ? t.name[0] : 'T')),
+                    title: Text(t.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                        '${t.specialization ?? 'Instructor'} • ${t.phone}'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.call_rounded,
+                              color: Colors.green),
+                          onPressed: () => QuickActions.call(t.phone),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chat_rounded,
+                              color: Color(0xFF16A34A)),
+                          onPressed: () => QuickActions.whatsApp(t.phone),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

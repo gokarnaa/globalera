@@ -187,6 +187,20 @@ class CourseModel {
         price: _toDouble(j['price']),
         status: (j['status'] ?? 'Active').toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'title': title,
+        if (courseCode != null && courseCode!.isNotEmpty)
+          'course_code': courseCode,
+        'level': level,
+        'duration_value': durationValue,
+        'duration_unit': durationUnit,
+        'total_hours': totalHours,
+        'price': price,
+        'status': status,
+      };
 }
 
 class TrainingGroupModel {
@@ -230,6 +244,21 @@ class TrainingGroupModel {
         maxCapacity: _toInt(j['max_capacity'], 25),
         status: (j['status'] ?? 'Running').toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'group_code': groupCode,
+        if (courseId != null && courseId!.isNotEmpty) 'course_id': courseId,
+        if (trainerId != null && trainerId!.isNotEmpty) 'trainer_id': trainerId,
+        'shift': shift,
+        'start_time': startTime,
+        'end_time': endTime,
+        'start_date': startDate,
+        'expected_end_date': expectedEndDate,
+        'max_capacity': maxCapacity,
+        'status': status,
+      };
 }
 
 class AttendanceModel {
@@ -386,6 +415,231 @@ class TrainerModel {
         specialization: j['specialization']?.toString(),
         status: (j['status'] ?? 'Active').toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'name': name,
+        'phone': phone,
+        if (email != null && email!.isNotEmpty) 'email': email,
+        if (specialization != null && specialization!.isNotEmpty)
+          'specialization': specialization,
+        'status': status,
+      };
+}
+
+class CommunicationLogModel {
+  final String id;
+  final String channel;
+  final String recipientName;
+  final String recipientPhone;
+  final String message;
+  final String status;
+  final String sentAt;
+
+  const CommunicationLogModel({
+    required this.id,
+    required this.channel,
+    required this.recipientName,
+    required this.recipientPhone,
+    required this.message,
+    this.status = 'sent',
+    required this.sentAt,
+  });
+
+  bool get isInbound =>
+      channel.toLowerCase().contains('inbound') ||
+      channel.toLowerCase() == 'fb_comment_inbound';
+
+  bool get isFacebook => channel.toLowerCase().startsWith('fb_');
+  bool get isFbComment => channel.toLowerCase().contains('fb_comment');
+  bool get isInternalNote => channel.toLowerCase().contains('note');
+  bool get isCallLog => channel.toLowerCase().contains('call');
+  bool get isBot => channel.toLowerCase().contains('bot');
+
+  factory CommunicationLogModel.fromJson(Map<String, dynamic> j) =>
+      CommunicationLogModel(
+        id: (j['id'] ?? '').toString(),
+        channel: (j['channel'] ?? 'SMS').toString(),
+        recipientName: (j['recipient_name'] ?? 'Visitor').toString(),
+        recipientPhone: (j['recipient_phone'] ?? '').toString(),
+        message: (j['message'] ?? '').toString(),
+        status: (j['status'] ?? 'sent').toString(),
+        sentAt: (j['sent_at'] ?? DateTime.now().toIso8601String()).toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'channel': channel,
+        'recipient_name': recipientName,
+        'recipient_phone': recipientPhone,
+        'message': message,
+        'status': status,
+        'sent_at': sentAt,
+      };
+}
+
+class ExpenseModel {
+  final String id;
+  final String expenseDate;
+  final String category;
+  final double amount;
+  final String paymentMethod;
+  final String? paidTo;
+  final String? description;
+
+  const ExpenseModel({
+    required this.id,
+    required this.expenseDate,
+    required this.category,
+    required this.amount,
+    this.paymentMethod = 'Cash',
+    this.paidTo,
+    this.description,
+  });
+
+  factory ExpenseModel.fromJson(Map<String, dynamic> j) => ExpenseModel(
+        id: (j['id'] ?? '').toString(),
+        expenseDate: (j['expense_date'] ?? '').toString(),
+        category: (j['category'] ?? 'General').toString(),
+        amount: _toDouble(j['amount']),
+        paymentMethod: (j['payment_method'] ?? 'Cash').toString(),
+        paidTo: j['paid_to']?.toString(),
+        description: j['description']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'expense_date': expenseDate,
+        'category': category,
+        'amount': amount,
+        'payment_method': paymentMethod,
+        if (paidTo != null && paidTo!.isNotEmpty) 'paid_to': paidTo,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+      };
+}
+
+class NoticeModel {
+  final String id;
+  final String title;
+  final String content;
+  final String targetRole;
+  final String publishDate;
+  final bool isUrgent;
+  final String? createdBy;
+
+  const NoticeModel({
+    required this.id,
+    required this.title,
+    required this.content,
+    this.targetRole = 'ALL',
+    required this.publishDate,
+    this.isUrgent = false,
+    this.createdBy,
+  });
+
+  factory NoticeModel.fromJson(Map<String, dynamic> j) => NoticeModel(
+        id: (j['id'] ?? '').toString(),
+        title: (j['title'] ?? '').toString(),
+        content: (j['content'] ?? '').toString(),
+        targetRole: (j['target_role'] ?? 'ALL').toString(),
+        publishDate: (j['publish_date'] ?? '').toString(),
+        isUrgent: j['is_urgent'] == true,
+        createdBy: j['created_by']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'title': title,
+        'content': content,
+        'target_role': targetRole,
+        'publish_date': publishDate,
+        'is_urgent': isUrgent,
+        if (createdBy != null && createdBy!.isNotEmpty) 'created_by': createdBy,
+      };
+}
+
+class HolidayModel {
+  final String id;
+  final String name;
+  final String startDate;
+  final String endDate;
+  final String type;
+  final String? description;
+
+  const HolidayModel({
+    required this.id,
+    required this.name,
+    required this.startDate,
+    required this.endDate,
+    this.type = 'Public Holiday',
+    this.description,
+  });
+
+  factory HolidayModel.fromJson(Map<String, dynamic> j) => HolidayModel(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        startDate: (j['start_date'] ?? '').toString(),
+        endDate: (j['end_date'] ?? '').toString(),
+        type: (j['type'] ?? 'Public Holiday').toString(),
+        description: j['description']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'name': name,
+        'start_date': startDate,
+        'end_date': endDate,
+        'type': type,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+      };
+}
+
+class UserAccountModel {
+  final String id;
+  final String username;
+  final String name;
+  final String phone;
+  final String role;
+  final String status;
+  final String? title;
+
+  const UserAccountModel({
+    required this.id,
+    required this.username,
+    required this.name,
+    required this.phone,
+    required this.role,
+    this.status = 'Active',
+    this.title,
+  });
+
+  factory UserAccountModel.fromJson(Map<String, dynamic> j) => UserAccountModel(
+        id: (j['id'] ?? '').toString(),
+        username: (j['username'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        phone: (j['phone'] ?? '').toString(),
+        role: (j['role'] ?? 'STUDENT').toString().toUpperCase(),
+        status: (j['status'] ?? 'Active').toString(),
+        title: j['title']?.toString(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'organization_id': 'ORG-GLOBALERA-01',
+        'username': username,
+        'name': name,
+        'phone': phone,
+        'role': role,
+        'status': status,
+        if (title != null && title!.isNotEmpty) 'title': title,
+      };
 }
 
 class UserSession {

@@ -191,6 +191,109 @@ class SupabaseApi {
     return rows.map(TrainerModel.fromJson).toList();
   }
 
+  Future<void> _upsertRow(String table, Map<String, dynamic> body) async {
+    final res = await http
+        .post(
+          _uri(table),
+          headers: {
+            ..._headers,
+            'Prefer': 'resolution=merge-duplicates,return=minimal',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('Failed to save $table (${res.statusCode}): ${res.body}');
+    }
+  }
+
+  Future<void> _deleteRow(String table, String id) async {
+    final res = await http
+        .delete(_uri(table, {'id': 'eq.$id'}), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+          'Failed to delete $table (${res.statusCode}): ${res.body}');
+    }
+  }
+
+  Future<void> upsertCourse(CourseModel c) => _upsertRow('courses', c.toJson());
+  Future<void> deleteCourse(String id) => _deleteRow('courses', id);
+
+  Future<void> upsertGroup(TrainingGroupModel g) =>
+      _upsertRow('training_groups', g.toJson());
+  Future<void> deleteGroup(String id) => _deleteRow('training_groups', id);
+
+  Future<void> upsertTrainer(TrainerModel t) =>
+      _upsertRow('trainers', t.toJson());
+  Future<void> deleteTrainer(String id) => _deleteRow('trainers', id);
+
+  // ---- STUDENT ATTENDANCE HISTORY ----
+  Future<List<AttendanceModel>> fetchStudentAttendance(String studentId) async {
+    final rows = await _getList(
+      'attendances',
+      filters: {'student_id': 'eq.$studentId'},
+      order: 'date.desc',
+      limit: 180,
+    );
+    return rows.map(AttendanceModel.fromJson).toList();
+  }
+
+  // ---- COMMUNICATION LOGS (WHATSAPP + FB + NOTES + CALLS) ----
+  Future<List<CommunicationLogModel>> fetchCommunicationLogs(
+      {int limit = 400}) async {
+    final rows = await _getList(
+      'communication_logs',
+      order: 'sent_at.desc',
+      limit: limit,
+    );
+    return rows.map(CommunicationLogModel.fromJson).toList();
+  }
+
+  Future<void> insertCommunicationLog(CommunicationLogModel log) =>
+      _upsertRow('communication_logs', log.toJson());
+
+  // ---- EXPENSES ----
+  Future<List<ExpenseModel>> fetchExpenses() async {
+    final rows =
+        await _getList('expenses', order: 'expense_date.desc', limit: 250);
+    return rows.map(ExpenseModel.fromJson).toList();
+  }
+
+  Future<void> upsertExpense(ExpenseModel e) =>
+      _upsertRow('expenses', e.toJson());
+  Future<void> deleteExpense(String id) => _deleteRow('expenses', id);
+
+  // ---- NOTICES ----
+  Future<List<NoticeModel>> fetchNotices() async {
+    final rows =
+        await _getList('notices', order: 'publish_date.desc', limit: 100);
+    return rows.map(NoticeModel.fromJson).toList();
+  }
+
+  Future<void> upsertNotice(NoticeModel n) => _upsertRow('notices', n.toJson());
+  Future<void> deleteNotice(String id) => _deleteRow('notices', id);
+
+  // ---- HOLIDAYS ----
+  Future<List<HolidayModel>> fetchHolidays() async {
+    final rows =
+        await _getList('holidays', order: 'start_date.asc', limit: 100);
+    return rows.map(HolidayModel.fromJson).toList();
+  }
+
+  Future<void> upsertHoliday(HolidayModel h) =>
+      _upsertRow('holidays', h.toJson());
+  Future<void> deleteHoliday(String id) => _deleteRow('holidays', id);
+
+  // ---- USER ACCESS ----
+  Future<List<UserAccountModel>> fetchUsers() async {
+    final rows = await _getList('users', order: 'created_at.desc', limit: 300);
+    return rows.map(UserAccountModel.fromJson).toList();
+  }
+
+  Future<void> upsertUser(UserAccountModel u) => _upsertRow('users', u.toJson());
+  Future<void> deleteUser(String id) => _deleteRow('users', id);
+
   Future<bool> ping() async {
     final res = await http
         .get(_uri('system_settings', {'select': 'id', 'limit': '1'}),

@@ -20,8 +20,10 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   StudentModel? _me;
   TrainingGroupModel? _myGroup;
   CourseModel? _myCourse;
+  List<AttendanceModel> _myAttendance = [];
   List<PaymentModel> _myPayments = [];
   List<CertificateModel> _myCertificates = [];
+  List<NoticeModel> _notices = [];
 
   @override
   void initState() {
@@ -48,6 +50,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         api.fetchCourses(),
         api.fetchPayments(),
         api.fetchCertificates(),
+        api.fetchNotices(),
       ]);
 
       final students = res[0] as List<StudentModel>;
@@ -55,6 +58,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       final courses = res[2] as List<CourseModel>;
       final payments = res[3] as List<PaymentModel>;
       final certs = res[4] as List<CertificateModel>;
+      final notices = res[5] as List<NoticeModel>;
 
       StudentModel? me;
       if (session.studentId != null && session.studentId!.isNotEmpty) {
@@ -63,6 +67,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       me ??= students
           .where((s) => _clean10(s.phone) == _clean10(session.phone))
           .firstOrNull;
+
+      final attendance =
+          me != null ? await api.fetchStudentAttendance(me.id) : <AttendanceModel>[];
 
       final group = me?.groupId == null
           ? null
@@ -76,12 +83,16 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         _me = me;
         _myGroup = group;
         _myCourse = course;
+        _myAttendance = attendance;
         _myPayments = me == null
             ? []
             : payments.where((p) => p.studentId == me!.id).toList();
         _myCertificates = me == null
             ? []
             : certs.where((c) => c.studentId == me!.id).toList();
+        _notices = notices
+            .where((n) => n.targetRole == 'ALL' || n.targetRole == 'STUDENT')
+            .toList();
         _loading = false;
       });
     } catch (e) {
@@ -93,14 +104,22 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     }
   }
 
+  double get _attendancePercent {
+    if (_myAttendance.isEmpty) return 100;
+    final p = _myAttendance.where((a) => a.status == 'present').length;
+    final l = _myAttendance.where((a) => a.status == 'late').length;
+    return ((p + l * 0.5) / _myAttendance.length) * 100;
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.settings.session!;
     final nf = NumberFormat('#,##0');
     final cs = Theme.of(context).colorScheme;
+    final attPct = _attendancePercent;
 
     Widget body;
-    if (_tab == 3) {
+    if (_tab == 4) {
       body = SettingsScreen(settings: widget.settings);
     } else if (_loading) {
       body = const Center(child: CircularProgressIndicator());
@@ -124,25 +143,52 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Digital Student ID Card
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [cs.primary, cs.primary.withValues(alpha: 0.78)],
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0F2E5A), Color(0xFF1E3A8A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                    width: 1.5),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    NepaliDateHelper.formatDualToday(),
-                    style: const TextStyle(
-                        color: Colors.amberAccent,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'GLOBAL ERA TECHNICAL SCHOOL',
+                        style: TextStyle(
+                            color: Colors.amberAccent,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 11,
+                            letterSpacing: 0.7),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          _me?.status ?? 'Active',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
                     _me?.name ?? session.name,
                     style: const TextStyle(
@@ -152,23 +198,18 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'TGID: ${_me?.tgid ?? '—'} • ${_me?.status ?? 'Active'}',
-                    style: const TextStyle(color: Colors.white70),
+                    'TGID: ${_me?.tgid ?? '—'}  •  ${_myCourse?.title ?? 'Vocational Training'}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    NepaliDateHelper.formatDualToday(),
+                    style: const TextStyle(color: Colors.white60, fontSize: 11.5),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.menu_book_rounded),
-                title: Text(_myCourse?.title ?? 'Enrolled Training'),
-                subtitle: Text(_myGroup != null
-                    ? 'Batch ${_myGroup!.groupCode} • Shift ${_myGroup!.shift} (${_myGroup!.startTime} - ${_myGroup!.endTime})'
-                    : 'Batch not assigned yet'),
-              ),
-            ),
-            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -178,16 +219,21 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Fee Paid',
+                          const Text('Attendance',
                               style: TextStyle(fontSize: 12)),
                           const SizedBox(height: 4),
                           Text(
-                            'NPR ${nf.format(_me?.feePaid ?? 0)}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 17,
-                                color: Color(0xFF059669)),
+                            '${attPct.toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 18,
+                              color: attPct >= 80
+                                  ? const Color(0xFF059669)
+                                  : Colors.redAccent,
+                            ),
                           ),
+                          Text('${_myAttendance.length} days logged',
+                              style: Theme.of(context).textTheme.bodySmall),
                         ],
                       ),
                     ),
@@ -207,12 +253,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                             'NPR ${nf.format(_me?.feeDue ?? 0)}',
                             style: TextStyle(
                               fontWeight: FontWeight.w900,
-                              fontSize: 17,
+                              fontSize: 18,
                               color: (_me?.feeDue ?? 0) > 0
                                   ? Colors.redAccent
                                   : const Color(0xFF059669),
                             ),
                           ),
+                          Text('Paid: NPR ${nf.format(_me?.feePaid ?? 0)}',
+                              style: Theme.of(context).textTheme.bodySmall),
                         ],
                       ),
                     ),
@@ -220,10 +268,116 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                 ),
               ],
             ),
+            if (_myGroup != null) ...[
+              const SizedBox(height: 10),
+              Card(
+                child: ListTile(
+                  leading: Icon(Icons.groups_rounded, color: cs.primary),
+                  title: Text('Batch ${_myGroup!.groupCode} • Shift ${_myGroup!.shift}',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                      '${_myGroup!.startTime} - ${_myGroup!.endTime} • Start ${NepaliDateHelper.toBsShort(_myGroup!.startDate)} BS'),
+                ),
+              ),
+            ],
+            if (_notices.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text('Latest Notices',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              ..._notices.take(3).map((n) => Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: Icon(Icons.campaign_rounded,
+                          color: n.isUrgent ? Colors.redAccent : Colors.amber[800]),
+                      title: Text(n.title,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(n.content),
+                    ),
+                  )),
+            ],
           ],
         ),
       );
     } else if (_tab == 1) {
+      // MY ATTENDANCE TAB
+      body = RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('CTEVT Attendance Progress',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${attPct.toStringAsFixed(1)}%',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: attPct >= 80
+                                    ? const Color(0xFF059669)
+                                    : Colors.redAccent)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: (attPct / 100).clamp(0.0, 1.0),
+                      minHeight: 8,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      attPct >= 80
+                          ? 'Eligible for CTEVT Certificate (≥ 80% met)'
+                          : 'Minimum 80% attendance is required for certificate.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (_myAttendance.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('No attendance records yet.')),
+              )
+            else
+              ..._myAttendance.map((a) {
+                final color = a.status == 'present'
+                    ? const Color(0xFF059669)
+                    : a.status == 'late'
+                        ? Colors.orange
+                        : Colors.redAccent;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    title: Text(
+                        '${NepaliDateHelper.toBsShort(a.date)} BS (${a.date})',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: Chip(
+                      label: Text(a.status.toUpperCase(),
+                          style: TextStyle(
+                              color: color,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11)),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      );
+    } else if (_tab == 2) {
       body = RefreshIndicator(
         onRefresh: _load,
         child: _myPayments.isEmpty
@@ -289,7 +443,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
     }
 
     return Scaffold(
-      appBar: _tab == 3
+      appBar: _tab == 4
           ? null
           : AppBar(
               title: const Text('Student Portal'),
@@ -304,9 +458,13 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
+              icon: Icon(Icons.badge_outlined),
+              selectedIcon: Icon(Icons.badge_rounded),
               label: 'My Home'),
+          NavigationDestination(
+              icon: Icon(Icons.fact_check_outlined),
+              selectedIcon: Icon(Icons.fact_check_rounded),
+              label: 'Attendance'),
           NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long_rounded),
@@ -314,7 +472,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           NavigationDestination(
               icon: Icon(Icons.workspace_premium_outlined),
               selectedIcon: Icon(Icons.workspace_premium_rounded),
-              label: 'Certificates'),
+              label: 'Certs'),
           NavigationDestination(
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings_rounded),

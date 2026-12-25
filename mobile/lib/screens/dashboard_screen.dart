@@ -199,7 +199,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             subtitle: '$hotLeads New / Visiting',
                             icon: Icons.contact_phone_rounded,
                             color: const Color(0xFF2563EB),
-                            onTap: () => widget.onNavigateTab(1),
+                            onTap: () => widget.onNavigateTab(2),
                           ),
                           _KpiCard(
                             title: 'Students',
@@ -207,15 +207,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             subtitle: '$activeStudents Active',
                             icon: Icons.school_rounded,
                             color: const Color(0xFF059669),
-                            onTap: () => widget.onNavigateTab(2),
+                            onTap: () => widget.onNavigateTab(3),
                           ),
                           _KpiCard(
-                            title: 'Batches',
-                            value: '${_groups.length}',
-                            subtitle: '${_courses.length} Trades',
-                            icon: Icons.groups_rounded,
-                            color: const Color(0xFFD97706),
-                            onTap: () => widget.onNavigateTab(3),
+                            title: 'Live Chat',
+                            value: 'WA + FB',
+                            subtitle: 'Inbox & AI Bot',
+                            icon: Icons.forum_rounded,
+                            color: const Color(0xFF16A34A),
+                            onTap: () => widget.onNavigateTab(1),
                           ),
                           _KpiCard(
                             title: 'Fee Collected',
@@ -238,7 +238,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   .titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w800)),
                           TextButton(
-                            onPressed: () => widget.onNavigateTab(1),
+                            onPressed: () => widget.onNavigateTab(2),
                             child: const Text('View All'),
                           ),
                         ],

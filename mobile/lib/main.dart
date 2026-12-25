@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'screens/attendance_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/leads_screen.dart';
+import 'screens/live_chat_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/more_screen.dart';
@@ -47,6 +47,7 @@ class _RootShell extends StatefulWidget {
 
 class _RootShellState extends State<_RootShell> {
   int _tabIndex = 0;
+  int _unreadChats = 0;
   bool _unlocked = false;
 
   @override
@@ -101,15 +102,22 @@ class _RootShellState extends State<_RootShell> {
       return TrainerPortalScreen(settings: widget.settings);
     }
 
-    // 4) ADMIN / STAFF Full 5-Tab Management Suite
+    // 4) ADMIN / STAFF Full 5-Tab Management Suite with Live Chat Hub
     final screens = [
       DashboardScreen(
         settings: widget.settings,
         onNavigateTab: (idx) => setState(() => _tabIndex = idx),
       ),
+      LiveChatScreen(
+        settings: widget.settings,
+        onUnreadCountChanged: (count) {
+          if (mounted && count != _unreadChats) {
+            setState(() => _unreadChats = count);
+          }
+        },
+      ),
       LeadsScreen(settings: widget.settings),
       StudentsScreen(settings: widget.settings),
-      AttendanceScreen(settings: widget.settings),
       MoreScreen(settings: widget.settings),
     ];
 
@@ -118,28 +126,36 @@ class _RootShellState extends State<_RootShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard_rounded),
             label: 'Dashboard',
           ),
           NavigationDestination(
+            icon: Badge(
+              isLabelVisible: _unreadChats > 0,
+              label: Text('$_unreadChats'),
+              child: const Icon(Icons.forum_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: _unreadChats > 0,
+              label: Text('$_unreadChats'),
+              child: const Icon(Icons.forum_rounded),
+            ),
+            label: 'Live Chat',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.contact_phone_outlined),
             selectedIcon: Icon(Icons.contact_phone_rounded),
             label: 'Leads',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.school_outlined),
             selectedIcon: Icon(Icons.school_rounded),
             label: 'Students',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            selectedIcon: Icon(Icons.fact_check_rounded),
-            label: 'Attendance',
-          ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
             label: 'More',

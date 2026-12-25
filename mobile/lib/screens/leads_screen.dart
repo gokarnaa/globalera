@@ -331,6 +331,64 @@ class _LeadsScreenState extends State<LeadsScreen> {
     );
   }
 
+  Future<void> _convertLeadToStudent(LeadModel lead) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Convert Lead to Student?'),
+        content: Text(
+            'Enroll "${lead.name}" (${lead.phone}) as an Active Student and mark this lead as Admitted?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Enroll Now')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    final now = DateTime.now();
+    final matchedCourse =
+        _courses.where((c) => c.id == lead.courseId).firstOrNull;
+    final student = StudentModel(
+      id: 'STU-${now.millisecondsSinceEpoch}',
+      tgid: 'GETS-${now.year}-${now.millisecondsSinceEpoch % 10000}',
+      name: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      currentAddress: lead.address,
+      feeAmount: matchedCourse?.price ?? 0,
+      feePaid: 0,
+      admissionDate: now.toIso8601String().substring(0, 10),
+      status: 'Active',
+    );
+    await widget.settings.api.upsertStudent(student);
+    await widget.settings.api.upsertLead(LeadModel(
+      id: lead.id,
+      organizationId: lead.organizationId,
+      courseId: lead.courseId,
+      name: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      address: lead.address,
+      source: lead.source,
+      status: 'Admitted',
+      priority: lead.priority,
+      counselor: lead.counselor,
+      followUpDate: lead.followUpDate,
+      notes: lead.notes,
+    ));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${lead.name} enrolled as Student (${student.tgid})!')),
+      );
+    }
+    _load();
+  }
+
   Future<void> _deleteLead(LeadModel lead) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -499,6 +557,15 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                                   QuickActions.sms(l.phone),
                                             ),
                                             const Spacer(),
+                                            if (l.status != 'Admitted')
+                                              IconButton(
+                                                tooltip: 'Convert to Student',
+                                                icon: const Icon(
+                                                    Icons.how_to_reg_rounded,
+                                                    color: Color(0xFF059669)),
+                                                onPressed: () =>
+                                                    _convertLeadToStudent(l),
+                                              ),
                                             IconButton(
                                               tooltip: 'Edit',
                                               icon: const Icon(
