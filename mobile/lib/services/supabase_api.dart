@@ -337,6 +337,17 @@ class SupabaseApi {
     return rows.map(BiometricLogModel.fromJson).toList();
   }
 
+  Future<List<BiometricLogModel>> fetchBiometricLogsForDate(
+      String isoDate) async {
+    final rows = await _getList(
+      'biometric_logs',
+      filters: {'date': 'eq.$isoDate'},
+      order: 'timestamp.asc',
+      limit: 300,
+    );
+    return rows.map(BiometricLogModel.fromJson).toList();
+  }
+
   // ---- EMPLOYERS, OJT, PLACEMENTS & AUDIT LOGS ----
   Future<List<EmployerModel>> fetchEmployers() async {
     final rows = await _getList('employers', order: 'name.asc', limit: 200);

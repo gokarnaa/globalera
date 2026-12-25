@@ -74,6 +74,7 @@ class StudentModel {
   final String name;
   final String phone;
   final String? email;
+  final String? biometricId;
   final String? gender;
   final String? dateOfBirth;
   final String? currentAddress;
@@ -93,6 +94,7 @@ class StudentModel {
     required this.name,
     required this.phone,
     this.email,
+    this.biometricId,
     this.gender,
     this.dateOfBirth,
     this.currentAddress,
@@ -115,6 +117,7 @@ class StudentModel {
         name: (j['name'] ?? '').toString(),
         phone: (j['phone'] ?? '').toString(),
         email: j['email']?.toString(),
+        biometricId: j['biometric_id']?.toString(),
         gender: j['gender']?.toString(),
         dateOfBirth: j['date_of_birth']?.toString(),
         currentAddress: j['current_address']?.toString(),
@@ -137,6 +140,8 @@ class StudentModel {
         'name': name,
         'phone': phone,
         if (email != null && email!.isNotEmpty) 'email': email,
+        if (biometricId != null && biometricId!.isNotEmpty)
+          'biometric_id': biometricId,
         if (gender != null && gender!.isNotEmpty) 'gender': gender,
         if (dateOfBirth != null && dateOfBirth!.isNotEmpty)
           'date_of_birth': dateOfBirth,

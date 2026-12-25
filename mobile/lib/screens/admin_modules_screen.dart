@@ -251,10 +251,15 @@ class _ExpensesFinanceScreenState extends State<ExpensesFinanceScreen> {
   }
 }
 
-// 2. NOTICE BOARD (CRUD)
+// 2. NOTICE BOARD (CRUD / Read-Only)
 class NoticesScreen extends StatefulWidget {
   final AppSettings settings;
-  const NoticesScreen({super.key, required this.settings});
+  final bool readOnly;
+  const NoticesScreen({
+    super.key,
+    required this.settings,
+    this.readOnly = false,
+  });
 
   @override
   State<NoticesScreen> createState() => _NoticesScreenState();
@@ -361,11 +366,13 @@ class _NoticesScreenState extends State<NoticesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Notice Board')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addNotice,
-        icon: const Icon(Icons.campaign_rounded),
-        label: const Text('Post Notice'),
-      ),
+      floatingActionButton: widget.readOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _addNotice,
+              icon: const Icon(Icons.campaign_rounded),
+              label: const Text('Post Notice'),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
@@ -393,13 +400,16 @@ class _NoticesScreenState extends State<NoticesScreen> {
                         ),
                       ],
                     ),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                      onPressed: () async {
-                        await widget.settings.api.deleteNotice(n.id);
-                        _load();
-                      },
-                    ),
+                    trailing: widget.readOnly
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 20),
+                            onPressed: () async {
+                              await widget.settings.api.deleteNotice(n.id);
+                              _load();
+                            },
+                          ),
                   ),
                 );
               },
@@ -411,7 +421,12 @@ class _NoticesScreenState extends State<NoticesScreen> {
 // 3. ACADEMIC CALENDAR & HOLIDAYS (BS + AD)
 class HolidaysScreen extends StatefulWidget {
   final AppSettings settings;
-  const HolidaysScreen({super.key, required this.settings});
+  final bool readOnly;
+  const HolidaysScreen({
+    super.key,
+    required this.settings,
+    this.readOnly = false,
+  });
 
   @override
   State<HolidaysScreen> createState() => _HolidaysScreenState();
@@ -505,11 +520,13 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Academic Calendar & Holidays')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addHoliday,
-        icon: const Icon(Icons.event_busy_rounded),
-        label: const Text('Add Holiday'),
-      ),
+      floatingActionButton: widget.readOnly
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _addHoliday,
+              icon: const Icon(Icons.event_busy_rounded),
+              label: const Text('Add Holiday'),
+            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
@@ -526,13 +543,16 @@ class _HolidaysScreenState extends State<HolidaysScreen> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
                         '${NepaliDateHelper.toBsShort(h.startDate)} BS (${h.startDate})'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                      onPressed: () async {
-                        await widget.settings.api.deleteHoliday(h.id);
-                        _load();
-                      },
-                    ),
+                    trailing: widget.readOnly
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 20),
+                            onPressed: () async {
+                              await widget.settings.api.deleteHoliday(h.id);
+                              _load();
+                            },
+                          ),
                   ),
                 );
               },

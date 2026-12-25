@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../utils/nepali_date_helper.dart';
@@ -110,8 +111,11 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
               ),
       ),
 
-      // Tab 1: Daily Attendance
-      AttendanceScreen(settings: widget.settings),
+      // Tab 1: Daily Attendance (Strictly filtered to Trainer's assigned batches)
+      AttendanceScreen(
+        settings: widget.settings,
+        filterTrainerId: session.trainerId,
+      ),
 
       // Tab 2: CTEVT Daily Log Book
       CtevtLogBookScreen(
@@ -216,6 +220,25 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                leading: const Icon(Icons.payments_rounded,
+                    color: Color(0xFF059669)),
+                title: const Text('My Payouts & Earnings',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('View salary & commission vouchers'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _TrainerMyPayoutsPage(
+                            settings: widget.settings,
+                            trainerId: session.trainerId,
+                          )),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
                 leading: const Icon(Icons.campaign_rounded,
                     color: Color(0xFFEA580C)),
                 title: const Text('Notice Board',
@@ -224,7 +247,28 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => NoticesScreen(settings: widget.settings)),
+                      builder: (_) => NoticesScreen(
+                            settings: widget.settings,
+                            readOnly: true,
+                          )),
+                ),
+              ),
+            ),
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const Icon(Icons.event_busy_rounded,
+                    color: Color(0xFFD97706)),
+                title: const Text('Academic Calendar & Holidays',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => HolidaysScreen(
+                            settings: widget.settings,
+                            readOnly: true,
+                          )),
                 ),
               ),
             ),
@@ -289,6 +333,59 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: 'More'),
         ],
+      ),
+    );
+  }
+}
+
+class _TrainerMyPayoutsPage extends StatelessWidget {
+  final AppSettings settings;
+  final String? trainerId;
+  const _TrainerMyPayoutsPage({
+    required this.settings,
+    required this.trainerId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nf = NumberFormat('#,##0');
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Payouts & Earnings')),
+      body: FutureBuilder<List<TrainerPayoutModel>>(
+        future: settings.api.fetchTrainerPayouts(),
+        builder: (_, snap) {
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final mine = (trainerId != null && trainerId!.isNotEmpty)
+              ? snap.data!.where((p) => p.trainerId == trainerId).toList()
+              : snap.data!;
+          if (mine.isEmpty) {
+            return const Center(child: Text('No payout vouchers recorded yet.'));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: mine.length,
+            itemBuilder: (_, i) {
+              final p = mine[i];
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.payments_rounded,
+                      color: Color(0xFF059669)),
+                  title: Text('${p.voucherNo} • ${p.payoutType}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(
+                      '${NepaliDateHelper.toBsShort(p.payoutDate)} BS • ${p.paymentMethod}'),
+                  trailing: Text('NPR ${nf.format(p.amount)}',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF059669))),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
