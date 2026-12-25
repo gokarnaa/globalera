@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
+import '../services/live_chat_service.dart';
 import '../utils/nepali_date_helper.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -27,6 +28,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<TrainingGroupModel> _groups = [];
   List<PaymentModel> _payments = [];
   List<CertificateModel> _certificates = [];
+  String _replyMode = 'ai';
 
   @override
   void initState() {
@@ -48,8 +50,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         api.fetchGroups(),
         api.fetchPayments(),
         api.fetchCertificates(),
+        LiveChatService.fetchGlobalReplyMode(widget.settings),
       ]);
       if (!mounted) return;
+      final modeTuple = results[6] as (String, Map<String, dynamic>);
       setState(() {
         _leads = results[0] as List<LeadModel>;
         _students = results[1] as List<StudentModel>;
@@ -57,6 +61,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _groups = results[3] as List<TrainingGroupModel>;
         _payments = results[4] as List<PaymentModel>;
         _certificates = results[5] as List<CertificateModel>;
+        _replyMode = modeTuple.$1;
         _loading = false;
       });
     } catch (e) {
@@ -163,13 +168,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            const Text(
-                              'Live Cloud Sync Active',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 19,
-                              ),
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Live Cloud Sync Active',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => widget.onNavigateTab(1),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: _replyMode == 'ai'
+                                          ? const Color(0xFF6366F1)
+                                          : _replyMode == 'bot'
+                                              ? const Color(0xFF0284C7)
+                                              : const Color(0xFFD97706),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _replyMode == 'ai'
+                                              ? Icons.auto_awesome_rounded
+                                              : _replyMode == 'bot'
+                                                  ? Icons.smart_toy_rounded
+                                                  : Icons.person_rounded,
+                                          size: 13,
+                                          color: Colors.white,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          _replyMode == 'ai'
+                                              ? 'AI Mode'
+                                              : _replyMode == 'bot'
+                                                  ? 'Bot Mode'
+                                                  : 'Manual',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 4),
                             Text(

@@ -10,6 +10,52 @@ class LiveChatService {
     return t.replaceAll(RegExp(r'/+$'), '');
   }
 
+  static Future<(String, Map<String, dynamic>)> fetchGlobalReplyMode(
+      AppSettings settings) async {
+    final logs = await settings.api.fetchCommunicationLogs(limit: 80);
+    for (final l in logs) {
+      if (l.channel == 'WA_Config_Sync') {
+        try {
+          final cfg = jsonDecode(l.message) as Map<String, dynamic>;
+          final mode = (cfg['replyMode'] ?? '').toString().toLowerCase();
+          if (mode == 'ai' || mode == 'bot' || mode == 'manual') {
+            return (mode, cfg);
+          }
+          if (cfg['aiCounselorEnabled'] == true) return ('ai', cfg);
+          if (cfg['autoBotEnabled'] == false) return ('manual', cfg);
+          return ('bot', cfg);
+        } catch (_) {}
+      }
+    }
+    return ('ai', <String, dynamic>{});
+  }
+
+  static Future<void> saveGlobalReplyMode({
+    required AppSettings settings,
+    required String nextMode,
+  }) async {
+    final (_, existing) = await fetchGlobalReplyMode(settings);
+    final updated = <String, dynamic>{
+      ...existing,
+      'replyMode': nextMode,
+      'autoBotEnabled': nextMode != 'manual',
+      'aiCounselorEnabled': nextMode == 'ai',
+      'updatedFrom': 'flutter_mobile_app',
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    await settings.api.insertCommunicationLog(
+      CommunicationLogModel(
+        id: 'WACFG-${DateTime.now().millisecondsSinceEpoch}',
+        channel: 'WA_Config_Sync',
+        recipientName: settings.session?.name ?? 'Admin',
+        recipientPhone: 'SYSTEM',
+        message: jsonEncode(updated),
+        status: 'synced',
+        sentAt: DateTime.now().toIso8601String(),
+      ),
+    );
+  }
+
   static Future<void> sendFacebookReply({
     required AppSettings settings,
     required String targetId,

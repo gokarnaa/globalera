@@ -43,6 +43,8 @@ class LiveChatScreen extends StatefulWidget {
 class _LiveChatScreenState extends State<LiveChatScreen> {
   bool _loading = true;
   bool _syncingFb = false;
+  bool _savingMode = false;
+  String _replyMode = 'ai'; // 'ai' | 'bot' | 'manual'
   String? _error;
   List<_ChatConversation> _conversations = [];
   List<CourseModel> _courses = [];
@@ -93,9 +95,11 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
           widget.settings.api.fetchCourses()
         else
           Future.value(_courses),
+        LiveChatService.fetchGlobalReplyMode(widget.settings),
       ]);
       final logs = res[0] as List<CommunicationLogModel>;
       final courses = res[1] as List<CourseModel>;
+      final modeTuple = res[2] as (String, Map<String, dynamic>);
       final convs = _groupConversations(logs);
       final unread = convs.where((c) => c.needsReply).length;
       widget.onUnreadCountChanged?.call(unread);
@@ -104,6 +108,7 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
       setState(() {
         _conversations = convs;
         _courses = courses;
+        if (!_savingMode) _replyMode = modeTuple.$1;
         _loading = false;
       });
     } catch (e) {
@@ -173,6 +178,81 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
 
     list.sort((a, b) => b.latest.sentAt.compareTo(a.latest.sentAt));
     return list;
+  }
+
+  Future<void> _changeReplyMode(String nextMode) async {
+    if (nextMode == _replyMode || _savingMode) return;
+    final prev = _replyMode;
+    setState(() {
+      _replyMode = nextMode;
+      _savingMode = true;
+    });
+    try {
+      await LiveChatService.saveGlobalReplyMode(
+        settings: widget.settings,
+        nextMode: nextMode,
+      );
+      if (mounted) {
+        final label = nextMode == 'ai'
+            ? 'AI Mode active (2-way AI Counselor ON)'
+            : nextMode == 'bot'
+                ? 'Bot Mode active (Menu Bot ON, AI OFF)'
+                : 'Manual Mode active (Auto-replies OFF)';
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(label)));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _replyMode = prev);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Mode sync failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _savingMode = false);
+    }
+  }
+
+  Widget _buildModePill({
+    required String value,
+    required String label,
+    required IconData icon,
+    required Color activeColor,
+  }) {
+    final active = _replyMode == value;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _changeReplyMode(value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          decoration: BoxDecoration(
+            color: active ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon,
+                  size: 15,
+                  color: active ? Colors.white : const Color(0xFFCBD5E1)),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: active ? Colors.white : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _fbCatchUp() async {
@@ -253,8 +333,41 @@ class _LiveChatScreenState extends State<LiveChatScreen> {
       ),
       body: Column(
         children: [
+          // Executive Navy 3-Way Global Reply Mode Pill Switcher (AI | Bot | Manual)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F2547),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                  color: const Color(0xFF334155).withValues(alpha: 0.8)),
+            ),
+            child: Row(
+              children: [
+                _buildModePill(
+                  value: 'ai',
+                  label: 'AI Mode',
+                  icon: Icons.auto_awesome_rounded,
+                  activeColor: const Color(0xFF6366F1),
+                ),
+                _buildModePill(
+                  value: 'bot',
+                  label: 'Bot Mode',
+                  icon: Icons.smart_toy_rounded,
+                  activeColor: const Color(0xFF0284C7),
+                ),
+                _buildModePill(
+                  value: 'manual',
+                  label: 'Manual',
+                  icon: Icons.person_rounded,
+                  activeColor: const Color(0xFFD97706),
+                ),
+              ],
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: TextField(
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search_rounded),
