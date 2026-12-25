@@ -28,7 +28,6 @@ class OtaService {
     final currentBuild = int.tryParse(pkg.buildNumber) ?? 1;
     AppReleaseInfo? remote;
 
-    // 1) Try custom Vercel /api/app/version endpoint if configured
     if (customApiBase != null && customApiBase.trim().isNotEmpty) {
       try {
         final clean = customApiBase.trim().replaceAll(RegExp(r'/+$'), '');
@@ -42,7 +41,6 @@ class OtaService {
       } catch (_) {}
     }
 
-    // 2) Fallback to GitHub Releases API (100% free, zero auth needed for public repo)
     if (remote == null) {
       try {
         final res = await http.get(
@@ -77,8 +75,9 @@ class OtaService {
       } catch (_) {}
     }
 
-    final available =
-        remote != null && remote.versionCode > currentBuild && remote.apkUrl.isNotEmpty;
+    final available = remote != null &&
+        remote.versionCode > currentBuild &&
+        remote.apkUrl.isNotEmpty;
 
     return OtaCheckResult(
       currentVersion: pkg.version,
@@ -97,7 +96,7 @@ class OtaService {
     return (clean, 1);
   }
 
-  static Future<void> downloadAndInstallApk({
+  static Future<String> downloadApk({
     required String apkUrl,
     required void Function(double progress) onProgress,
   }) async {
@@ -109,8 +108,12 @@ class OtaService {
         throw Exception('APK download failed (HTTP ${res.statusCode})');
       }
       final total = res.contentLength ?? 0;
-      final dir = await getTemporaryDirectory();
+      final dir =
+          (await getExternalStorageDirectory()) ?? await getTemporaryDirectory();
       final apkFile = File('${dir.path}/global_era_erp_update.apk');
+      if (await apkFile.exists()) {
+        await apkFile.delete();
+      }
       final sink = apkFile.openWrite();
       int received = 0;
 
@@ -124,16 +127,21 @@ class OtaService {
       await sink.flush();
       await sink.close();
       onProgress(1.0);
-
-      final result = await OpenFilex.open(
-        apkFile.path,
-        type: 'application/vnd.android.package-archive',
-      );
-      if (result.type != ResultType.done) {
-        throw Exception(result.message);
-      }
+      return apkFile.path;
     } finally {
       client.close();
+    }
+  }
+
+  static Future<void> openDownloadedApk(String apkPath) async {
+    final result = await OpenFilex.open(
+      apkPath,
+      type: 'application/vnd.android.package-archive',
+    );
+    if (result.type != ResultType.done) {
+      throw Exception(result.message.isEmpty
+          ? 'Could not launch Android installer. Please allow "Install unknown apps" for Global Era ERP.'
+          : result.message);
     }
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/ota_service.dart';
 
 Future<void> showOtaUpdateDialog(
@@ -26,6 +27,7 @@ class _OtaDialogBody extends StatefulWidget {
 class _OtaDialogBodyState extends State<_OtaDialogBody> {
   bool _downloading = false;
   double _progress = 0;
+  String? _downloadedPath;
   String? _error;
 
   Future<void> _startUpdate() async {
@@ -35,20 +37,43 @@ class _OtaDialogBodyState extends State<_OtaDialogBody> {
       _error = null;
     });
     try {
-      await OtaService.downloadAndInstallApk(
+      final path = await OtaService.downloadApk(
         apkUrl: widget.check.remote!.apkUrl,
         onProgress: (p) {
           if (mounted) setState(() => _progress = p);
         },
       );
+      if (!mounted) return;
+      setState(() {
+        _downloadedPath = path;
+        _downloading = false;
+      });
+      await OtaService.openDownloadedApk(path);
     } catch (e) {
       if (mounted) {
         setState(() {
           _downloading = false;
-          _error = e.toString();
+          _error = e.toString().replaceFirst('Exception: ', '');
         });
       }
     }
+  }
+
+  Future<void> _installAgain() async {
+    if (_downloadedPath == null) return;
+    setState(() => _error = null);
+    try {
+      await OtaService.openDownloadedApk(_downloadedPath!);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      }
+    }
+  }
+
+  Future<void> _openInBrowser() async {
+    final url = Uri.parse(widget.check.remote!.apkUrl);
+    await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -97,6 +122,13 @@ class _OtaDialogBodyState extends State<_OtaDialogBody> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
+          if (!_downloading && _downloadedPath != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'APK downloaded! Tap "Install Now" if the installer did not open automatically (allow "Install unknown apps" for Global Era ERP).',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 10),
             Text(
@@ -113,10 +145,21 @@ class _OtaDialogBodyState extends State<_OtaDialogBody> {
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Later'),
           ),
+        if (!_downloading && (_error != null || _downloadedPath != null))
+          TextButton(
+            onPressed: _openInBrowser,
+            child: const Text('Browser'),
+          ),
         FilledButton.icon(
-          onPressed: _downloading ? null : _startUpdate,
-          icon: const Icon(Icons.download_rounded),
-          label: Text(_downloading ? 'Downloading...' : 'Update Now'),
+          onPressed: _downloading
+              ? null
+              : (_downloadedPath != null ? _installAgain : _startUpdate),
+          icon: Icon(_downloadedPath != null
+              ? Icons.install_mobile_rounded
+              : Icons.download_rounded),
+          label: Text(_downloading
+              ? 'Downloading...'
+              : (_downloadedPath != null ? 'Install Now' : 'Update Now')),
         ),
       ],
     );
