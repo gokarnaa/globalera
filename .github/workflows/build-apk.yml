@@ -1,0 +1,92 @@
+name: Build & Publish Android APK (OTA)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.38.8
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.8"
+          channel: stable
+          cache: true
+
+      - name: Decode permanent Android Release Keystore
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release-keystore.p12
+          echo "ANDROID_KEYSTORE_PATH=$PWD/android/release-keystore.p12" >> "$GITHUB_ENV"
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Static analysis (zero issues)
+        run: flutter analyze
+
+      - name: Run Flutter unit tests
+        run: flutter test
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: flutter build apk --release
+
+      - name: Extract version & prepare release APK
+        id: meta
+        run: |
+          VER_LINE=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          echo "full_version=$VER_LINE" >> "$GITHUB_OUTPUT"
+          mkdir -p ../release-apk
+          APK_NAME="global-era-erp-v${VER_LINE}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "../release-apk/${APK_NAME}"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=release-apk/${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: global-era-erp-apk
+          path: ${{ steps.meta.outputs.apk_path }}
+
+      - name: Publish OTA GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ steps.meta.outputs.full_version }}
+          APK_PATH: ${{ steps.meta.outputs.apk_path }}
+        working-directory: .
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --title "Global Era ERP ${TAG}" \
+              --notes "Automated signed Android APK release (${TAG}) with live Supabase Cloud Sync & In-Place OTA."
+          fi
