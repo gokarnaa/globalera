@@ -175,7 +175,7 @@ export default async function handler(req, res) {
     const exp = Date.now() + 5 * 60 * 1000; // 5 minutes
     const challengeToken = signChallenge(phone10, otp, exp);
 
-    const smsText = `Your Global Era ERP login OTP is ${otp}. Valid for 5 minutes. Do not share with anyone.`;
+    const smsText = `oursystem: Mobile pushti code ${otp}. 5 min samma. Yo code kasailai nadinuhos.`;
     const formBody = new URLSearchParams({
       auth_token: authToken,
       from: '31001',
