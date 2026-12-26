@@ -311,6 +311,7 @@ class SupabaseApi {
 
   Future<void> upsertWorkPlan(WorkPlanModel w) =>
       _upsertRow('work_plans', w.toJson());
+  Future<void> deleteWorkPlan(String id) => _deleteRow('work_plans', id);
 
   Future<List<LogBookModel>> fetchLogBooks() async {
     final rows =

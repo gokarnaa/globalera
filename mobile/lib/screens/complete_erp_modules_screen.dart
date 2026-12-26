@@ -375,7 +375,7 @@ class _AdmissionsScreenState extends State<AdmissionsScreen> {
   }
 }
 
-// 3. CTEVT 4-STEP LESSON PLAN (Admin + Trainer)
+// 3. CTEVT 4-STEP LESSON PLAN (Web-Exact: Linked to Batch + Work Plan + Full CRUD)
 class LessonPlanScreen extends StatefulWidget {
   final AppSettings settings;
   const LessonPlanScreen({super.key, required this.settings});
@@ -388,6 +388,8 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
   bool _loading = true;
   List<LessonPlanModel> _plans = [];
   List<TrainingGroupModel> _groups = [];
+  List<WorkPlanModel> _workPlans = [];
+  String? _selectedGroupId;
 
   @override
   void initState() {
@@ -400,149 +402,240 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
     final res = await Future.wait([
       widget.settings.api.fetchLessonPlans(),
       widget.settings.api.fetchGroups(),
+      widget.settings.api.fetchWorkPlans(),
     ]);
     if (!mounted) return;
+    final groups = res[1] as List<TrainingGroupModel>;
     setState(() {
       _plans = res[0] as List<LessonPlanModel>;
-      _groups = res[1] as List<TrainingGroupModel>;
+      _groups = groups;
+      _workPlans = res[2] as List<WorkPlanModel>;
+      _selectedGroupId ??= groups.isNotEmpty ? groups.first.id : null;
       _loading = false;
     });
   }
 
-  Future<void> _addLessonPlan() async {
-    String? groupId = _groups.isNotEmpty ? _groups.first.id : null;
-    final objCtrl = TextEditingController();
-    final matCtrl = TextEditingController();
-    final methCtrl = TextEditingController(text: 'Demonstration + Practice');
-    final assCtrl = TextEditingController(text: 'Practical Observation');
-    final hwCtrl = TextEditingController();
+  Future<void> _openLessonPlanForm([LessonPlanModel? existing]) async {
+    String? groupId = existing?.groupId ??
+        _selectedGroupId ??
+        (_groups.isNotEmpty ? _groups.first.id : null);
+    String? workPlanId = existing?.workPlanId;
+    final objCtrl = TextEditingController(text: existing?.objectives ?? '');
+    final matCtrl =
+        TextEditingController(text: existing?.materialsNeeded ?? '');
+    final methCtrl = TextEditingController(
+        text: existing?.methodology ?? 'Demonstration + Practical');
+    final assCtrl = TextEditingController(
+        text: existing?.assessmentMethod ?? 'Practical Observation');
+    final hwCtrl = TextEditingController(text: existing?.homework ?? '');
+    final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 18,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Create CTEVT Lesson Plan',
-                    style:
-                        TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                if (_groups.isNotEmpty)
-                  DropdownButtonFormField<String?>(
-                    initialValue: groupId,
-                    decoration:
-                        const InputDecoration(labelText: 'Training Batch'),
-                    items: _groups
-                        .map((g) => DropdownMenuItem<String?>(
-                              value: g.id,
-                              child: Text('${g.groupCode} (Shift ${g.shift})'),
-                            ))
-                        .toList(),
-                    onChanged: (v) => setSheet(() => groupId = v),
-                  ),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: objCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                        labelText: 'Learning Objectives *')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: matCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Tools & Materials Needed')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: methCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Methodology')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: assCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Assessment Method')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: hwCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Homework / Practice')),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: () async {
-                    if (objCtrl.text.trim().isEmpty) return;
-                    await widget.settings.api.upsertLessonPlan(LessonPlanModel(
-                      id: 'LP-${DateTime.now().millisecondsSinceEpoch}',
-                      groupId: groupId,
-                      objectives: objCtrl.text.trim(),
-                      materialsNeeded: matCtrl.text.trim(),
-                      methodology: methCtrl.text.trim(),
-                      assessmentMethod: assCtrl.text.trim(),
-                      homework: hwCtrl.text.trim(),
-                    ));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _load();
-                  },
-                  child: const Text('Save Lesson Plan'),
-                ),
-              ],
+        builder: (ctx, setSheet) {
+          final batchWps = _workPlans
+              .where((w) => groupId == null || w.groupId == groupId)
+              .toList();
+          final validWpId =
+              batchWps.any((w) => w.id == workPlanId) ? workPlanId : null;
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 18,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
-          ),
-        ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                      existing == null
+                          ? 'Create CTEVT Lesson Plan'
+                          : 'Edit Lesson Plan',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (_groups.isNotEmpty)
+                    DropdownButtonFormField<String?>(
+                      initialValue: groupId,
+                      decoration:
+                          const InputDecoration(labelText: 'Training Batch *'),
+                      items: _groups
+                          .map((g) => DropdownMenuItem<String?>(
+                                value: g.id,
+                                child: Text('${g.groupCode} (Shift ${g.shift})'),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setSheet(() {
+                        groupId = v;
+                        workPlanId = null;
+                      }),
+                    ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    initialValue: validWpId,
+                    decoration:
+                        const InputDecoration(labelText: 'Link Work Plan Session'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null, child: Text('No Work Plan Link')),
+                      ...batchWps.map((w) => DropdownMenuItem<String?>(
+                            value: w.id,
+                            child: Text(
+                              '${NepaliDateHelper.toBsShort(w.planDate)} • ${w.practicalAspect ?? w.theoryAspect ?? 'Session'}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          )),
+                    ],
+                    onChanged: (v) => setSheet(() => workPlanId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: objCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                          labelText: 'Learning Objectives *')),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: matCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Tools & Materials Needed')),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: methCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'Methodology')),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: assCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Assessment Method')),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: hwCtrl,
+                      decoration: const InputDecoration(
+                          labelText: 'Homework / Practice')),
+                  const SizedBox(height: 10),
+                  TextField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(labelText: 'Notes')),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    onPressed: () async {
+                      if (objCtrl.text.trim().isEmpty) return;
+                      await widget.settings.api
+                          .upsertLessonPlan(LessonPlanModel(
+                        id: existing?.id ??
+                            'LP-${DateTime.now().millisecondsSinceEpoch}',
+                        workPlanId: workPlanId,
+                        groupId: groupId,
+                        objectives: objCtrl.text.trim(),
+                        materialsNeeded: matCtrl.text.trim(),
+                        methodology: methCtrl.text.trim(),
+                        assessmentMethod: assCtrl.text.trim(),
+                        homework: hwCtrl.text.trim(),
+                        notes: notesCtrl.text.trim(),
+                      ));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      _load();
+                    },
+                    child: const Text('Save Lesson Plan'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final visible = _selectedGroupId == null
+        ? _plans
+        : _plans.where((p) => p.groupId == _selectedGroupId).toList();
+
     return Scaffold(
-      appBar: AppBar(title: Text('CTEVT Lesson Plans (${_plans.length})')),
+      appBar: AppBar(title: Text('CTEVT Lesson Plans (${visible.length})')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addLessonPlan,
+        onPressed: () => _openLessonPlanForm(),
         icon: const Icon(Icons.assignment_add),
         label: const Text('New Lesson'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _plans.isEmpty
-              ? const Center(child: Text('No lesson plans created yet.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                  itemCount: _plans.length,
-                  itemBuilder: (_, i) {
-                    final lp = _plans[i];
-                    final grp = _groups
-                        .where((g) => g.id == lp.groupId)
-                        .firstOrNull;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        title: Text(lp.objectives,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text(
-                            '${grp?.groupCode ?? ''} • ${lp.methodology ?? ''} • ${lp.assessmentMethod ?? ''}'),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded,
-                              size: 20),
-                          onPressed: () async {
-                            await widget.settings.api.deleteLessonPlan(lp.id);
-                            _load();
-                          },
-                        ),
+      body: Column(
+        children: [
+          if (_groups.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: DropdownButtonFormField<String?>(
+                initialValue: _selectedGroupId,
+                decoration:
+                    const InputDecoration(labelText: 'Filter by Batch'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Batches')),
+                  ..._groups.map((g) => DropdownMenuItem<String?>(
+                        value: g.id,
+                        child: Text('${g.groupCode} (Shift ${g.shift})'),
+                      )),
+                ],
+                onChanged: (v) => setState(() => _selectedGroupId = v),
+              ),
+            ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : visible.isEmpty
+                    ? const Center(child: Text('No lesson plans created yet.'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
+                        itemCount: visible.length,
+                        itemBuilder: (_, i) {
+                          final lp = visible[i];
+                          final grp = _groups
+                              .where((g) => g.id == lp.groupId)
+                              .firstOrNull;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              title: Text(lp.objectives,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800)),
+                              subtitle: Text(
+                                  '${grp?.groupCode ?? ''} • ${lp.methodology ?? ''} • ${lp.assessmentMethod ?? ''}'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_rounded,
+                                        size: 20),
+                                    onPressed: () => _openLessonPlanForm(lp),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 20),
+                                    onPressed: () async {
+                                      await widget.settings.api
+                                          .deleteLessonPlan(lp.id);
+                                      _load();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
+          ),
+        ],
+      ),
     );
   }
 }

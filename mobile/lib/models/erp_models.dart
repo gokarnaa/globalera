@@ -656,6 +656,8 @@ class SyllabusModel {
   final int practicalHours;
   final int totalHours;
   final String? learningOutcome;
+  final String? toolsAndMaterials;
+  final String? assessmentCriteria;
 
   const SyllabusModel({
     required this.id,
@@ -666,6 +668,8 @@ class SyllabusModel {
     this.practicalHours = 0,
     this.totalHours = 0,
     this.learningOutcome,
+    this.toolsAndMaterials,
+    this.assessmentCriteria,
   });
 
   factory SyllabusModel.fromJson(Map<String, dynamic> j) => SyllabusModel(
@@ -677,6 +681,8 @@ class SyllabusModel {
         practicalHours: _toInt(j['practical_hours']),
         totalHours: _toInt(j['total_hours']),
         learningOutcome: j['learning_outcome']?.toString(),
+        toolsAndMaterials: j['tools_and_materials']?.toString(),
+        assessmentCriteria: j['assessment_criteria']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -687,9 +693,14 @@ class SyllabusModel {
         'title': title,
         'theory_hours': theoryHours,
         'practical_hours': practicalHours,
-        'total_hours': totalHours > 0 ? totalHours : (theoryHours + practicalHours),
+        'total_hours':
+            totalHours > 0 ? totalHours : (theoryHours + practicalHours),
         if (learningOutcome != null && learningOutcome!.isNotEmpty)
           'learning_outcome': learningOutcome,
+        if (toolsAndMaterials != null && toolsAndMaterials!.isNotEmpty)
+          'tools_and_materials': toolsAndMaterials,
+        if (assessmentCriteria != null && assessmentCriteria!.isNotEmpty)
+          'assessment_criteria': assessmentCriteria,
       };
 }
 
@@ -747,6 +758,7 @@ class WorkPlanModel {
 
 class LogBookModel {
   final String id;
+  final String? lessonPlanId;
   final String? groupId;
   final String deliveryDate;
   final String topicsCovered;
@@ -758,6 +770,7 @@ class LogBookModel {
 
   const LogBookModel({
     required this.id,
+    this.lessonPlanId,
     this.groupId,
     required this.deliveryDate,
     required this.topicsCovered,
@@ -770,6 +783,7 @@ class LogBookModel {
 
   factory LogBookModel.fromJson(Map<String, dynamic> j) => LogBookModel(
         id: (j['id'] ?? '').toString(),
+        lessonPlanId: j['lesson_plan_id']?.toString(),
         groupId: j['group_id']?.toString(),
         deliveryDate: (j['delivery_date'] ?? '').toString(),
         topicsCovered: (j['topics_covered'] ?? '').toString(),
@@ -783,6 +797,8 @@ class LogBookModel {
   Map<String, dynamic> toJson() => {
         'id': id,
         'organization_id': 'ORG-GLOBALERA-01',
+        if (lessonPlanId != null && lessonPlanId!.isNotEmpty)
+          'lesson_plan_id': lessonPlanId,
         if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
         'delivery_date': deliveryDate,
         'topics_covered': topicsCovered,
@@ -1142,36 +1158,44 @@ class AdmissionModel {
 
 class LessonPlanModel {
   final String id;
+  final String? workPlanId;
   final String? groupId;
   final String objectives;
   final String? materialsNeeded;
   final String? methodology;
   final String? assessmentMethod;
   final String? homework;
+  final String? notes;
 
   const LessonPlanModel({
     required this.id,
+    this.workPlanId,
     this.groupId,
     required this.objectives,
     this.materialsNeeded,
     this.methodology,
     this.assessmentMethod,
     this.homework,
+    this.notes,
   });
 
   factory LessonPlanModel.fromJson(Map<String, dynamic> j) => LessonPlanModel(
         id: (j['id'] ?? '').toString(),
+        workPlanId: j['work_plan_id']?.toString(),
         groupId: j['group_id']?.toString(),
         objectives: (j['objectives'] ?? '').toString(),
         materialsNeeded: j['materials_needed']?.toString(),
         methodology: j['methodology']?.toString(),
         assessmentMethod: j['assessment_method']?.toString(),
         homework: j['homework']?.toString(),
+        notes: j['notes']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'organization_id': 'ORG-GLOBALERA-01',
+        if (workPlanId != null && workPlanId!.isNotEmpty)
+          'work_plan_id': workPlanId,
         if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
         'objectives': objectives,
         if (materialsNeeded != null && materialsNeeded!.isNotEmpty)
@@ -1181,6 +1205,7 @@ class LessonPlanModel {
         if (assessmentMethod != null && assessmentMethod!.isNotEmpty)
           'assessment_method': assessmentMethod,
         if (homework != null && homework!.isNotEmpty) 'homework': homework,
+        if (notes != null && notes!.isNotEmpty) 'notes': notes,
       };
 }
 

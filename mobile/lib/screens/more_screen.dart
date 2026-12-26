@@ -355,6 +355,7 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
   bool _loading = true;
   List<CourseModel> _courses = [];
   List<TrainingGroupModel> _groups = [];
+  List<TrainerModel> _trainers = [];
 
   @override
   void initState() {
@@ -367,19 +368,23 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
     final res = await Future.wait([
       widget.settings.api.fetchCourses(),
       widget.settings.api.fetchGroups(),
+      widget.settings.api.fetchTrainers(),
     ]);
     if (!mounted) return;
     setState(() {
       _courses = res[0] as List<CourseModel>;
       _groups = res[1] as List<TrainingGroupModel>;
+      _trainers = res[2] as List<TrainerModel>;
       _loading = false;
     });
   }
 
-  Future<void> _addCourse() async {
-    final titleCtrl = TextEditingController();
-    final priceCtrl = TextEditingController(text: '15000');
-    final hoursCtrl = TextEditingController(text: '390');
+  Future<void> _openCourseForm([CourseModel? existing]) async {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final priceCtrl = TextEditingController(
+        text: existing != null ? existing.price.toStringAsFixed(0) : '15000');
+    final hoursCtrl =
+        TextEditingController(text: '${existing?.totalHours ?? 390}');
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -394,8 +399,9 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Add New Course',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(existing == null ? 'Add New Course' : 'Edit Course',
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             TextField(
                 controller: titleCtrl,
@@ -425,7 +431,8 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
               onPressed: () async {
                 if (titleCtrl.text.trim().isEmpty) return;
                 await widget.settings.api.upsertCourse(CourseModel(
-                  id: 'CRS-${DateTime.now().millisecondsSinceEpoch}',
+                  id: existing?.id ??
+                      'CRS-${DateTime.now().millisecondsSinceEpoch}',
                   title: titleCtrl.text.trim(),
                   price: double.tryParse(priceCtrl.text.trim()) ?? 0,
                   totalHours: int.tryParse(hoursCtrl.text.trim()) ?? 390,
@@ -441,60 +448,315 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
     );
   }
 
+  Future<void> _openBatchForm([TrainingGroupModel? existing]) async {
+    final codeCtrl = TextEditingController(text: existing?.groupCode ?? '');
+    String? courseId = existing?.courseId ??
+        (_courses.isNotEmpty ? _courses.first.id : null);
+    String? trainerId = existing?.trainerId ??
+        (_trainers.isNotEmpty ? _trainers.first.id : null);
+    String shift = existing?.shift ?? 'A';
+    final startCtrl =
+        TextEditingController(text: existing?.startTime ?? '07:00 AM');
+    final endCtrl =
+        TextEditingController(text: existing?.endTime ?? '09:00 AM');
+    final capCtrl =
+        TextEditingController(text: '${existing?.maxCapacity ?? 25}');
+    String status = existing?.status ?? 'Running';
+    DateTime startDt =
+        DateTime.tryParse(existing?.startDate ?? '') ?? DateTime.now();
+    DateTime endDt = DateTime.tryParse(existing?.expectedEndDate ?? '') ??
+        DateTime.now().add(const Duration(days: 90));
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 18,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                    existing == null
+                        ? 'Create Training Batch'
+                        : 'Edit Training Batch',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: codeCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Batch / Group Code *')),
+                const SizedBox(height: 10),
+                if (_courses.isNotEmpty)
+                  DropdownButtonFormField<String?>(
+                    initialValue:
+                        _courses.any((c) => c.id == courseId) ? courseId : null,
+                    decoration: const InputDecoration(labelText: 'Course *'),
+                    items: _courses
+                        .map((c) => DropdownMenuItem<String?>(
+                              value: c.id,
+                              child: Text(c.title,
+                                  overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setSheet(() => courseId = v),
+                  ),
+                const SizedBox(height: 10),
+                if (_trainers.isNotEmpty)
+                  DropdownButtonFormField<String?>(
+                    initialValue: _trainers.any((t) => t.id == trainerId)
+                        ? trainerId
+                        : null,
+                    decoration:
+                        const InputDecoration(labelText: 'Assigned Trainer'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null, child: Text('Unassigned')),
+                      ..._trainers.map((t) => DropdownMenuItem<String?>(
+                            value: t.id,
+                            child: Text(t.name),
+                          )),
+                    ],
+                    onChanged: (v) => setSheet(() => trainerId = v),
+                  ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: shift,
+                        decoration: const InputDecoration(labelText: 'Shift'),
+                        items: ['A', 'B', 'C', 'D', 'E']
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text('Shift $s')))
+                            .toList(),
+                        onChanged: (v) => setSheet(() => shift = v ?? 'A'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: status,
+                        decoration: const InputDecoration(labelText: 'Status'),
+                        items: ['Upcoming', 'Running', 'OJT Phase', 'Completed']
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setSheet(() => status = v ?? 'Running'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: startCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Start Time')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                          controller: endCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'End Time')),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 72,
+                      child: TextField(
+                          controller: capCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Cap')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: startDt,
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2030),
+                          );
+                          if (d != null) setSheet(() => startDt = d);
+                        },
+                        child: Text(
+                            'Start: ${NepaliDateHelper.toBsShort(startDt.toIso8601String())}'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () async {
+                          final d = await showDatePicker(
+                            context: ctx,
+                            initialDate: endDt,
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2030),
+                          );
+                          if (d != null) setSheet(() => endDt = d);
+                        },
+                        child: Text(
+                            'End: ${NepaliDateHelper.toBsShort(endDt.toIso8601String())}'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () async {
+                    if (codeCtrl.text.trim().isEmpty) return;
+                    await widget.settings.api.upsertGroup(TrainingGroupModel(
+                      id: existing?.id ??
+                          'GRP-${DateTime.now().millisecondsSinceEpoch}',
+                      groupCode: codeCtrl.text.trim(),
+                      courseId: courseId,
+                      trainerId: trainerId,
+                      shift: shift,
+                      startTime: startCtrl.text.trim(),
+                      endTime: endCtrl.text.trim(),
+                      startDate: startDt.toIso8601String().substring(0, 10),
+                      expectedEndDate: endDt.toIso8601String().substring(0, 10),
+                      maxCapacity: int.tryParse(capCtrl.text.trim()) ?? 25,
+                      status: status,
+                    ));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _load();
+                  },
+                  child: const Text('Save Training Batch'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
-    return Scaffold(
-      appBar: AppBar(title: const Text('Courses & Batches')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addCourse,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Course'),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Courses & Training Batches'),
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Batches (${_groups.length})'),
+              Tab(text: 'Courses (${_courses.length})'),
+            ],
+          ),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [
+                  Scaffold(
+                    floatingActionButton: FloatingActionButton.extended(
+                      onPressed: () => _openBatchForm(),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add Batch'),
+                    ),
+                    body: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+                      itemCount: _groups.length,
+                      itemBuilder: (_, i) {
+                        final g = _groups[i];
+                        final tr = _trainers
+                            .where((t) => t.id == g.trainerId)
+                            .firstOrNull;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            title: Text('${g.groupCode} • Shift ${g.shift}',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800)),
+                            subtitle: Text(
+                                '${g.startTime} - ${g.endTime} • ${tr?.name ?? 'Unassigned'} • ${NepaliDateHelper.toBsShort(g.startDate)} BS'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_rounded, size: 20),
+                                  onPressed: () => _openBatchForm(g),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      size: 20),
+                                  onPressed: () async {
+                                    await widget.settings.api.deleteGroup(g.id);
+                                    _load();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  Scaffold(
+                    floatingActionButton: FloatingActionButton.extended(
+                      onPressed: () => _openCourseForm(),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add Course'),
+                    ),
+                    body: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+                      itemCount: _courses.length,
+                      itemBuilder: (_, i) {
+                        final c = _courses[i];
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            title: Text(c.title,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700)),
+                            subtitle: Text(
+                                '${c.level} • ${c.durationValue} ${c.durationUnit} (${c.totalHours} hrs) • NPR ${nf.format(c.price)}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_rounded, size: 20),
+                                  onPressed: () => _openCourseForm(c),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      size: 20),
+                                  onPressed: () async {
+                                    await widget.settings.api
+                                        .deleteCourse(c.id);
+                                    _load();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-              children: [
-                Text('Courses (${_courses.length})',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                ..._courses.map((c) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text(c.title,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            '${c.level} • ${c.durationValue} ${c.durationUnit} (${c.totalHours} hrs)'),
-                        trailing: Text('NPR ${nf.format(c.price)}',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w800)),
-                      ),
-                    )),
-                const SizedBox(height: 16),
-                Text('Training Batches (${_groups.length})',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                ..._groups.map((g) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text('${g.groupCode} • Shift ${g.shift}',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            '${g.startTime} - ${g.endTime} • ${NepaliDateHelper.toBsShort(g.startDate)} BS'),
-                        trailing: Chip(label: Text(g.status)),
-                      ),
-                    )),
-              ],
-            ),
     );
   }
 }
