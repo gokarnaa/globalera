@@ -567,7 +567,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                             return ErpEntityCard(
                               title: s.title,
                               code: 'UNIT-${s.unitNo}',
-                              statusLabel: mastered ? 'Mastered' : 'Learning',
+                              statusLabel: ev != null
+                                  ? '${ev.grade} • ${ev.totalMarks.toStringAsFixed(0)}%'
+                                  : (mastered ? 'Mastered' : 'Learning'),
                               tone:
                                   mastered ? ErpTone.success : ErpTone.info,
                               avatarText: 'U${s.unitNo}',
@@ -575,19 +577,24 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                                 context,
                                 title: s.title,
                                 code: 'UNIT-${s.unitNo}',
-                                statusLabel:
-                                    mastered ? 'Mastered ✓' : 'In Progress',
+                                statusLabel: ev != null
+                                    ? '${ev.competencyStatus} (${ev.totalMarks.toStringAsFixed(0)}%)'
+                                    : (mastered ? 'Mastered ✓' : 'In Progress'),
                                 tone: mastered ? ErpTone.success : ErpTone.info,
                                 avatarText: 'U${s.unitNo}',
                                 fields: [
                                   ErpCardField(
-                                    label: 'Theory Hours',
-                                    value: '${s.theoryHours}h',
+                                    label: 'Theory',
+                                    value: ev != null
+                                        ? '${ev.theoryMarks.toStringAsFixed(0)}/20 Marks (${s.theoryHours}h)'
+                                        : '${s.theoryHours}h',
                                     icon: Icons.menu_book_outlined,
                                   ),
                                   ErpCardField(
-                                    label: 'Practical Hours',
-                                    value: '${s.practicalHours}h',
+                                    label: 'Practical',
+                                    value: ev != null
+                                        ? '${ev.practicalMarks.toStringAsFixed(0)}/80 Marks (${s.practicalHours}h)'
+                                        : '${s.practicalHours}h',
                                     icon: Icons
                                         .precision_manufacturing_outlined,
                                   ),
@@ -608,11 +615,10 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                                       icon: Icons.handyman_outlined,
                                       tone: ErpTone.teal,
                                     ),
-                                  if (ev?.trainerPlan != null &&
-                                      ev!.trainerPlan!.trim().isNotEmpty)
+                                  if (ev != null && ev.cleanRemarks.isNotEmpty)
                                     ErpDetailSection(
-                                      title: 'Trainer Feedback & Action Plan',
-                                      content: ev.trainerPlan!,
+                                      title: 'Evaluator Remarks & Rubric',
+                                      content: ev.cleanRemarks,
                                       icon: Icons.psychology_outlined,
                                       tone: ErpTone.purple,
                                     ),
@@ -621,12 +627,16 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                               fields: [
                                 ErpCardField(
                                   label: 'Theory',
-                                  value: '${s.theoryHours} Hours',
+                                  value: ev != null
+                                      ? '${ev.theoryMarks.toStringAsFixed(0)} / 20 (${s.theoryHours}h)'
+                                      : '${s.theoryHours} Hours',
                                   icon: Icons.menu_book_outlined,
                                 ),
                                 ErpCardField(
                                   label: 'Practical',
-                                  value: '${s.practicalHours} Hours ($tot h)',
+                                  value: ev != null
+                                      ? '${ev.practicalMarks.toStringAsFixed(0)} / 80 ($tot h)'
+                                      : '${s.practicalHours} Hours ($tot h)',
                                   icon:
                                       Icons.precision_manufacturing_outlined,
                                 ),

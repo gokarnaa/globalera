@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class LeadModel {
   final String id;
   final String organizationId;
@@ -160,42 +162,64 @@ class StudentModel {
 
 class CourseModel {
   final String id;
+  final String? occupationId;
   final String title;
   final String? courseCode;
   final String level;
   final int durationValue;
   final String durationUnit;
   final int totalHours;
+  final int theoryHours;
+  final int practicalHours;
   final double price;
+  final String? description;
+  final String? entryQualification;
   final String status;
 
   const CourseModel({
     required this.id,
+    this.occupationId,
     required this.title,
     this.courseCode,
     this.level = 'Level 1',
     this.durationValue = 3,
     this.durationUnit = 'Months',
     this.totalHours = 390,
+    this.theoryHours = 90,
+    this.practicalHours = 300,
     this.price = 0,
+    this.description,
+    this.entryQualification,
     this.status = 'Active',
   });
 
-  factory CourseModel.fromJson(Map<String, dynamic> j) => CourseModel(
-        id: (j['id'] ?? '').toString(),
-        title: (j['title'] ?? '').toString(),
-        courseCode: j['course_code']?.toString(),
-        level: (j['level'] ?? 'Level 1').toString(),
-        durationValue: _toInt(j['duration_value'], 3),
-        durationUnit: (j['duration_unit'] ?? 'Months').toString(),
-        totalHours: _toInt(j['total_hours'], 390),
-        price: _toDouble(j['price']),
-        status: (j['status'] ?? 'Active').toString(),
-      );
+  factory CourseModel.fromJson(Map<String, dynamic> j) {
+    final total = _toInt(j['total_hours'], 390);
+    final th = _toInt(j['theory_hours'], (total * 0.23).round());
+    final pr = _toInt(j['practical_hours'], total - th);
+    return CourseModel(
+      id: (j['id'] ?? '').toString(),
+      occupationId: j['occupation_id']?.toString(),
+      title: (j['title'] ?? '').toString(),
+      courseCode: j['course_code']?.toString(),
+      level: (j['level'] ?? 'Level 1').toString(),
+      durationValue: _toInt(j['duration_value'], 3),
+      durationUnit: (j['duration_unit'] ?? 'Months').toString(),
+      totalHours: total,
+      theoryHours: th,
+      practicalHours: pr,
+      price: _toDouble(j['price']),
+      description: j['description']?.toString(),
+      entryQualification: j['entry_qualification']?.toString(),
+      status: (j['status'] ?? 'Active').toString(),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'organization_id': 'ORG-GLOBALERA-01',
+        if (occupationId != null && occupationId!.isNotEmpty)
+          'occupation_id': occupationId,
         'title': title,
         if (courseCode != null && courseCode!.isNotEmpty)
           'course_code': courseCode,
@@ -203,7 +227,13 @@ class CourseModel {
         'duration_value': durationValue,
         'duration_unit': durationUnit,
         'total_hours': totalHours,
+        'theory_hours': theoryHours,
+        'practical_hours': practicalHours,
         'price': price,
+        if (description != null && description!.isNotEmpty)
+          'description': description,
+        if (entryQualification != null && entryQualification!.isNotEmpty)
+          'entry_qualification': entryQualification,
         'status': status,
       };
 }
@@ -648,6 +678,8 @@ class UserAccountModel {
 }
 
 class SyllabusModel {
+  static const String _tasksMarker = '\n[Key Tasks]: ';
+
   final String id;
   final String? courseId;
   final int unitNo;
@@ -658,6 +690,7 @@ class SyllabusModel {
   final String? learningOutcome;
   final String? toolsAndMaterials;
   final String? assessmentCriteria;
+  final List<String> keyTasks;
 
   const SyllabusModel({
     required this.id,
@@ -670,38 +703,87 @@ class SyllabusModel {
     this.learningOutcome,
     this.toolsAndMaterials,
     this.assessmentCriteria,
+    this.keyTasks = const [],
   });
 
-  factory SyllabusModel.fromJson(Map<String, dynamic> j) => SyllabusModel(
-        id: (j['id'] ?? '').toString(),
-        courseId: j['course_id']?.toString(),
-        unitNo: _toInt(j['unit_no'], 1),
-        title: (j['title'] ?? '').toString(),
-        theoryHours: _toInt(j['theory_hours']),
-        practicalHours: _toInt(j['practical_hours']),
-        totalHours: _toInt(j['total_hours']),
-        learningOutcome: j['learning_outcome']?.toString(),
-        toolsAndMaterials: j['tools_and_materials']?.toString(),
-        assessmentCriteria: j['assessment_criteria']?.toString(),
-      );
+  int get resolvedTotalHours =>
+      totalHours > 0 ? totalHours : (theoryHours + practicalHours);
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'organization_id': 'ORG-GLOBALERA-01',
-        if (courseId != null && courseId!.isNotEmpty) 'course_id': courseId,
-        'unit_no': unitNo,
-        'title': title,
-        'theory_hours': theoryHours,
-        'practical_hours': practicalHours,
-        'total_hours':
-            totalHours > 0 ? totalHours : (theoryHours + practicalHours),
-        if (learningOutcome != null && learningOutcome!.isNotEmpty)
-          'learning_outcome': learningOutcome,
-        if (toolsAndMaterials != null && toolsAndMaterials!.isNotEmpty)
-          'tools_and_materials': toolsAndMaterials,
-        if (assessmentCriteria != null && assessmentCriteria!.isNotEmpty)
-          'assessment_criteria': assessmentCriteria,
-      };
+  List<String> get resolvedCriteriaList {
+    final raw = (assessmentCriteria ?? '').trim();
+    if (raw.isEmpty) {
+      return [
+        'PPE & Workshop Safety Compliance',
+        'Standard Tool Handling & Calibration',
+        'Practical Task Execution Accuracy',
+        'Quality Inspection & Hygiene Check',
+      ];
+    }
+    final parts = raw
+        .split(RegExp(r'[\n;•|]+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? [raw] : parts;
+  }
+
+  factory SyllabusModel.fromJson(Map<String, dynamic> j) {
+    String? rawOutcome = j['learning_outcome']?.toString();
+    List<String> parsedTasks = const [];
+    if (j['key_tasks'] != null && j['key_tasks'].toString().trim().isNotEmpty) {
+      parsedTasks = j['key_tasks']
+          .toString()
+          .split(RegExp(r'[;\n|]+'))
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    } else if (rawOutcome != null && rawOutcome.contains(_tasksMarker)) {
+      final idx = rawOutcome.indexOf(_tasksMarker);
+      final taskStr = rawOutcome.substring(idx + _tasksMarker.length).trim();
+      rawOutcome = rawOutcome.substring(0, idx).trim();
+      parsedTasks = taskStr
+          .split(RegExp(r'[;\n|]+'))
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    return SyllabusModel(
+      id: (j['id'] ?? '').toString(),
+      courseId: j['course_id']?.toString(),
+      unitNo: _toInt(j['unit_no'], 1),
+      title: (j['title'] ?? '').toString(),
+      theoryHours: _toInt(j['theory_hours']),
+      practicalHours: _toInt(j['practical_hours']),
+      totalHours: _toInt(j['total_hours']),
+      learningOutcome: rawOutcome,
+      toolsAndMaterials: j['tools_and_materials']?.toString(),
+      assessmentCriteria: j['assessment_criteria']?.toString(),
+      keyTasks: parsedTasks,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    final cleanOutcome = (learningOutcome ?? '').trim();
+    final combinedOutcome = keyTasks.isEmpty
+        ? cleanOutcome
+        : '$cleanOutcome$_tasksMarker${keyTasks.join('; ')}';
+    return {
+      'id': id,
+      'organization_id': 'ORG-GLOBALERA-01',
+      if (courseId != null && courseId!.isNotEmpty) 'course_id': courseId,
+      'unit_no': unitNo,
+      'title': title,
+      'theory_hours': theoryHours,
+      'practical_hours': practicalHours,
+      'total_hours':
+          totalHours > 0 ? totalHours : (theoryHours + practicalHours),
+      if (combinedOutcome.isNotEmpty) 'learning_outcome': combinedOutcome,
+      if (toolsAndMaterials != null && toolsAndMaterials!.isNotEmpty)
+        'tools_and_materials': toolsAndMaterials,
+      if (assessmentCriteria != null && assessmentCriteria!.isNotEmpty)
+        'assessment_criteria': assessmentCriteria,
+    };
+  }
 }
 
 class WorkPlanModel {
@@ -726,6 +808,14 @@ class WorkPlanModel {
     this.plannedHours = 2,
     this.status = 'Pending',
   });
+
+  String get shortCode {
+    if (id.startsWith('WP-') && id.length <= 10) return id;
+    final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
+    final tail =
+        digits.length >= 3 ? digits.substring(digits.length - 3) : '001';
+    return 'WP-$tail';
+  }
 
   factory WorkPlanModel.fromJson(Map<String, dynamic> j) => WorkPlanModel(
         id: (j['id'] ?? '').toString(),
@@ -757,68 +847,182 @@ class WorkPlanModel {
 }
 
 class LogBookModel {
+  static const String _metaOpen = '\n⟦CTEVT_LB:';
+  static const String _metaClose = '⟧';
+
   final String id;
   final String? lessonPlanId;
+  final String? workPlanId;
+  final String? syllabusId;
   final String? groupId;
   final String deliveryDate;
-  final String topicsCovered;
+  final String topicsCovered; // Theory Completed notes
   final String? materialsUsed;
-  final String? skillsLearned;
+  final String? skillsLearned; // Practical Completed notes
   final int actualHours;
+  final double durationHours;
+  final double theoryHours;
+  final double practicalHours;
+  final bool theoryCompleted;
+  final bool practicalCompleted;
+  final int presentCount;
+  final int totalStudents;
+  final String shift;
+  final String sessionLabel;
+  final List<String> evidenceUrls;
   final bool isDelivered;
   final String? trainerNotes;
 
   const LogBookModel({
     required this.id,
     this.lessonPlanId,
+    this.workPlanId,
+    this.syllabusId,
     this.groupId,
     required this.deliveryDate,
     required this.topicsCovered,
     this.materialsUsed,
     this.skillsLearned,
     this.actualHours = 2,
+    double? durationHours,
+    this.theoryHours = 0.5,
+    this.practicalHours = 2.0,
+    this.theoryCompleted = true,
+    this.practicalCompleted = true,
+    this.presentCount = 0,
+    this.totalStudents = 0,
+    this.shift = 'A',
+    this.sessionLabel = '',
+    this.evidenceUrls = const [],
     this.isDelivered = true,
     this.trainerNotes,
-  });
+  }) : durationHours = durationHours ?? (theoryHours + practicalHours);
 
-  factory LogBookModel.fromJson(Map<String, dynamic> j) => LogBookModel(
-        id: (j['id'] ?? '').toString(),
-        lessonPlanId: j['lesson_plan_id']?.toString(),
-        groupId: j['group_id']?.toString(),
-        deliveryDate: (j['delivery_date'] ?? '').toString(),
-        topicsCovered: (j['topics_covered'] ?? '').toString(),
-        materialsUsed: j['materials_used']?.toString(),
-        skillsLearned: j['skills_learned']?.toString(),
-        actualHours: _toInt(j['actual_hours'], 2),
-        isDelivered: j['is_delivered'] != false,
-        trainerNotes: j['trainer_notes']?.toString(),
-      );
+  String get shortCode {
+    if (id.startsWith('LB-') && id.length <= 10) return id;
+    final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
+    final tail =
+        digits.length >= 3 ? digits.substring(digits.length - 3) : '001';
+    return 'LB-$tail';
+  }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'organization_id': 'ORG-GLOBALERA-01',
-        if (lessonPlanId != null && lessonPlanId!.isNotEmpty)
-          'lesson_plan_id': lessonPlanId,
-        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
-        'delivery_date': deliveryDate,
-        'topics_covered': topicsCovered,
-        if (materialsUsed != null && materialsUsed!.isNotEmpty)
-          'materials_used': materialsUsed,
-        if (skillsLearned != null && skillsLearned!.isNotEmpty)
-          'skills_learned': skillsLearned,
-        'actual_hours': actualHours,
-        'is_delivered': isDelivered,
-        if (trainerNotes != null && trainerNotes!.isNotEmpty)
-          'trainer_notes': trainerNotes,
-      };
+  int get participationPercent {
+    if (totalStudents <= 0) return 100;
+    final pct = ((presentCount / totalStudents) * 100).round();
+    return pct.clamp(0, 100);
+  }
+
+  String get cleanRemarks => (trainerNotes ?? '').trim();
+
+  factory LogBookModel.fromJson(Map<String, dynamic> j) {
+    String rawNotes = (j['trainer_notes'] ?? '').toString();
+    Map<String, dynamic> meta = const {};
+    final idx = rawNotes.indexOf(_metaOpen);
+    if (idx >= 0) {
+      final endIdx = rawNotes.indexOf(_metaClose, idx + _metaOpen.length);
+      final jsonPart = endIdx > idx
+          ? rawNotes.substring(idx + _metaOpen.length, endIdx)
+          : rawNotes.substring(idx + _metaOpen.length);
+      rawNotes = rawNotes.substring(0, idx).trim();
+      try {
+        final decoded = jsonDecode(jsonPart);
+        if (decoded is Map<String, dynamic>) meta = decoded;
+      } catch (_) {}
+    }
+
+    final dbActual = _toInt(j['actual_hours'], 2);
+    final dur = _toDouble(j['duration_hours'] ?? meta['dur']);
+    final resolvedDur = dur > 0 ? dur : dbActual.toDouble();
+    final th = _toDouble(j['theory_hours'] ?? meta['th']);
+    final pr = _toDouble(j['practical_hours'] ?? meta['pr']);
+    final resolvedTh = th > 0 ? th : (resolvedDur * 0.25);
+    final resolvedPr = pr > 0 ? pr : (resolvedDur - resolvedTh);
+
+    List<String> photos = const [];
+    final rawPhotos = j['evidence_urls'] ?? meta['photos'];
+    if (rawPhotos is List) {
+      photos = rawPhotos
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+
+    return LogBookModel(
+      id: (j['id'] ?? '').toString(),
+      lessonPlanId: j['lesson_plan_id']?.toString(),
+      workPlanId: (j['work_plan_id'] ?? meta['wp'])?.toString(),
+      syllabusId: (j['syllabus_id'] ?? meta['syl'])?.toString(),
+      groupId: j['group_id']?.toString(),
+      deliveryDate: (j['delivery_date'] ?? '').toString(),
+      topicsCovered: (j['topics_covered'] ?? '').toString(),
+      materialsUsed: j['materials_used']?.toString(),
+      skillsLearned: j['skills_learned']?.toString(),
+      actualHours: dbActual,
+      durationHours: resolvedDur,
+      theoryHours: double.parse(resolvedTh.toStringAsFixed(1)),
+      practicalHours: double.parse(resolvedPr.toStringAsFixed(1)),
+      theoryCompleted: (j['theory_completed'] ?? meta['tc']) != false,
+      practicalCompleted: (j['practical_completed'] ?? meta['pc']) != false,
+      presentCount: _toInt(j['present_count'] ?? meta['pres']),
+      totalStudents: _toInt(j['total_students'] ?? meta['tot']),
+      shift: (j['shift'] ?? meta['sh'] ?? 'A').toString(),
+      sessionLabel: (j['session_label'] ?? meta['ses'] ?? '').toString(),
+      evidenceUrls: photos,
+      isDelivered: j['is_delivered'] != false,
+      trainerNotes: rawNotes,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    final metaMap = <String, dynamic>{
+      'dur': durationHours,
+      'th': theoryHours,
+      'pr': practicalHours,
+      'tc': theoryCompleted,
+      'pc': practicalCompleted,
+      if (presentCount > 0 || totalStudents > 0) 'pres': presentCount,
+      if (totalStudents > 0) 'tot': totalStudents,
+      if (shift.isNotEmpty) 'sh': shift,
+      if (sessionLabel.isNotEmpty) 'ses': sessionLabel,
+      if (workPlanId != null && workPlanId!.isNotEmpty) 'wp': workPlanId,
+      if (syllabusId != null && syllabusId!.isNotEmpty) 'syl': syllabusId,
+      if (evidenceUrls.isNotEmpty) 'photos': evidenceUrls,
+    };
+    final cleanText = (trainerNotes ?? '').trim();
+    final packedNotes = '$cleanText$_metaOpen${jsonEncode(metaMap)}$_metaClose';
+
+    return {
+      'id': id,
+      'organization_id': 'ORG-GLOBALERA-01',
+      if (lessonPlanId != null && lessonPlanId!.isNotEmpty)
+        'lesson_plan_id': lessonPlanId,
+      if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+      'delivery_date': deliveryDate,
+      'topics_covered': topicsCovered,
+      if (materialsUsed != null && materialsUsed!.isNotEmpty)
+        'materials_used': materialsUsed,
+      if (skillsLearned != null && skillsLearned!.isNotEmpty)
+        'skills_learned': skillsLearned,
+      'actual_hours': durationHours.round().clamp(1, 24),
+      'is_delivered': isDelivered,
+      'trainer_notes': packedNotes,
+    };
+  }
 }
 
 class EvaluationModel {
+  static const String _metaOpen = '\n⟦CTEVT_EV:';
+  static const String _metaClose = '⟧';
+
   final String id;
   final String? groupId;
   final String? studentId;
   final String? syllabusId;
   final bool mastered;
+  final double theoryMarks; // Out of 20
+  final double practicalMarks; // Out of 80
+  final List<String> criteriaChecked;
+  final String? evaluatorRemarks;
   final String? areasToImprove;
   final String? trainerPlan;
   final String? evaluatorName;
@@ -830,40 +1034,124 @@ class EvaluationModel {
     this.studentId,
     this.syllabusId,
     this.mastered = false,
+    this.theoryMarks = 16,
+    this.practicalMarks = 68,
+    this.criteriaChecked = const [],
+    this.evaluatorRemarks,
     this.areasToImprove,
     this.trainerPlan,
     this.evaluatorName,
     required this.evaluatedAt,
   });
 
-  factory EvaluationModel.fromJson(Map<String, dynamic> j) => EvaluationModel(
-        id: (j['id'] ?? '').toString(),
-        groupId: j['group_id']?.toString(),
-        studentId: j['student_id']?.toString(),
-        syllabusId: j['syllabus_id']?.toString(),
-        mastered: j['mastered'] == true,
-        areasToImprove: j['areas_to_improve']?.toString(),
-        trainerPlan: j['trainer_plan']?.toString(),
-        evaluatorName: j['evaluator_name']?.toString(),
-        evaluatedAt: (j['evaluated_at'] ?? '').toString(),
-      );
+  String get shortCode {
+    if (id.startsWith('EV-') && id.length <= 10) return id;
+    final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
+    final tail =
+        digits.length >= 3 ? digits.substring(digits.length - 3) : '001';
+    return 'EV-$tail';
+  }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'organization_id': 'ORG-GLOBALERA-01',
-        if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
-        if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
-        if (syllabusId != null && syllabusId!.isNotEmpty)
-          'syllabus_id': syllabusId,
-        'mastered': mastered,
-        if (areasToImprove != null && areasToImprove!.isNotEmpty)
-          'areas_to_improve': areasToImprove,
-        if (trainerPlan != null && trainerPlan!.isNotEmpty)
-          'trainer_plan': trainerPlan,
-        if (evaluatorName != null && evaluatorName!.isNotEmpty)
-          'evaluator_name': evaluatorName,
-        'evaluated_at': evaluatedAt,
-      };
+  double get totalMarks => (theoryMarks + practicalMarks).clamp(0, 100);
+
+  String get grade {
+    final t = totalMarks;
+    if (!mastered && t < 50) return 'NYC';
+    if (t >= 80) return 'Distinction';
+    if (t >= 65) return 'First Div';
+    if (t >= 50) return 'Competent';
+    return mastered ? 'Competent' : 'NYC';
+  }
+
+  String get competencyStatus =>
+      (mastered || totalMarks >= 50) ? 'Competent' : 'NYC';
+
+  String get cleanRemarks =>
+      (evaluatorRemarks != null && evaluatorRemarks!.trim().isNotEmpty)
+          ? evaluatorRemarks!.trim()
+          : ((trainerPlan ?? '').trim());
+
+  factory EvaluationModel.fromJson(Map<String, dynamic> j) {
+    String rawPlan = (j['trainer_plan'] ?? '').toString();
+    Map<String, dynamic> meta = const {};
+    final idx = rawPlan.indexOf(_metaOpen);
+    if (idx >= 0) {
+      final endIdx = rawPlan.indexOf(_metaClose, idx + _metaOpen.length);
+      final jsonPart = endIdx > idx
+          ? rawPlan.substring(idx + _metaOpen.length, endIdx)
+          : rawPlan.substring(idx + _metaOpen.length);
+      rawPlan = rawPlan.substring(0, idx).trim();
+      try {
+        final decoded = jsonDecode(jsonPart);
+        if (decoded is Map<String, dynamic>) meta = decoded;
+      } catch (_) {}
+    }
+
+    final isMastered = j['mastered'] == true;
+    final hasScoreMeta =
+        j['theory_marks'] != null || meta.containsKey('tm') || meta.containsKey('pm');
+    final tm = hasScoreMeta
+        ? _toDouble(j['theory_marks'] ?? meta['tm'])
+        : (isMastered ? 17.0 : 9.0);
+    final pm = hasScoreMeta
+        ? _toDouble(j['practical_marks'] ?? meta['pm'])
+        : (isMastered ? 68.0 : 34.0);
+
+    List<String> criteria = const [];
+    final rawCrit = j['performance_criteria'] ?? meta['crit'];
+    if (rawCrit is List) {
+      criteria = rawCrit.map((e) => e.toString()).toList();
+    }
+
+    return EvaluationModel(
+      id: (j['id'] ?? '').toString(),
+      groupId: j['group_id']?.toString(),
+      studentId: j['student_id']?.toString(),
+      syllabusId: j['syllabus_id']?.toString(),
+      mastered: isMastered,
+      theoryMarks: tm,
+      practicalMarks: pm,
+      criteriaChecked: criteria,
+      evaluatorRemarks:
+          (j['evaluator_remarks'] ?? meta['rem'] ?? rawPlan).toString(),
+      areasToImprove: j['areas_to_improve']?.toString(),
+      trainerPlan: rawPlan,
+      evaluatorName: j['evaluator_name']?.toString(),
+      evaluatedAt: (j['evaluated_at'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    final metaMap = <String, dynamic>{
+      'tm': theoryMarks,
+      'pm': practicalMarks,
+      'tot': totalMarks,
+      'gr': grade,
+      if (criteriaChecked.isNotEmpty) 'crit': criteriaChecked,
+      if (evaluatorRemarks != null && evaluatorRemarks!.trim().isNotEmpty)
+        'rem': evaluatorRemarks!.trim(),
+    };
+    final basePlan = (trainerPlan != null && trainerPlan!.trim().isNotEmpty)
+        ? trainerPlan!.trim()
+        : (evaluatorRemarks ?? 'Evaluated per CTEVT competency rubric.').trim();
+    final packedPlan = '$basePlan$_metaOpen${jsonEncode(metaMap)}$_metaClose';
+
+    return {
+      'id': id,
+      'organization_id': 'ORG-GLOBALERA-01',
+      if (groupId != null && groupId!.isNotEmpty) 'group_id': groupId,
+      if (studentId != null && studentId!.isNotEmpty) 'student_id': studentId,
+      if (syllabusId != null && syllabusId!.isNotEmpty)
+        'syllabus_id': syllabusId,
+      'mastered': mastered,
+      if (areasToImprove != null && areasToImprove!.isNotEmpty)
+        'areas_to_improve': areasToImprove,
+      'trainer_plan': packedPlan,
+      if (evaluatorName != null && evaluatorName!.isNotEmpty)
+        'evaluator_name': evaluatorName,
+      'evaluated_at': evaluatedAt,
+    };
+  }
 }
 
 class BiometricLogModel {
@@ -1195,6 +1483,55 @@ class LessonPlanModel {
     this.homework,
     this.notes,
   });
+
+  String get shortCode {
+    if (id.startsWith('LP-') && id.length <= 10) return id;
+    final digits = id.replaceAll(RegExp(r'[^0-9]'), '');
+    final tail =
+        digits.length >= 3 ? digits.substring(digits.length - 3) : '001';
+    return 'LP-$tail';
+  }
+
+  /// 100% compatible with Web `LessonPlanManager.jsx` (`intro | demo | practice | check`)
+  List<String> get fourSteps {
+    final raw = (methodology ?? '').trim();
+    if (raw.contains('|')) {
+      final parts = raw.split('|').map((s) => s.trim()).toList();
+      return [
+        parts.isNotEmpty && parts[0].isNotEmpty
+            ? parts[0]
+            : '15 mins: Prior knowledge review & safety briefing.',
+        parts.length > 1 && parts[1].isNotEmpty
+            ? parts[1]
+            : '30 mins: Live practical demonstration by trainer.',
+        parts.length > 2 && parts[2].isNotEmpty
+            ? parts[2]
+            : '60 mins: Supervised hands-on skill drill by trainees.',
+        parts.length > 3 && parts[3].isNotEmpty
+            ? parts[3]
+            : '15 mins: Skill assessment, Q&A & homework wrap-up.',
+      ];
+    }
+    return [
+      '15 mins: Prior knowledge review & safety briefing.',
+      raw.isNotEmpty
+          ? '30 mins: $raw'
+          : '30 mins: Live practical demonstration by trainer.',
+      '60 mins: Supervised hands-on skill drill by trainees.',
+      '15 mins: Skill assessment, Q&A & homework wrap-up.',
+    ];
+  }
+
+  String get introStep => fourSteps[0];
+  String get demoStep => fourSteps[1];
+  String get practiceStep => fourSteps[2];
+  String get checkStep => fourSteps[3];
+
+  static String extractMinutesBadge(String stepText, String fallback) {
+    final m = RegExp(r'(\d+)\s*(?:mins?|m\b|minutes?)', caseSensitive: false)
+        .firstMatch(stepText);
+    return m != null ? '${m.group(1)}m' : fallback;
+  }
 
   factory LessonPlanModel.fromJson(Map<String, dynamic> j) => LessonPlanModel(
         id: (j['id'] ?? '').toString(),

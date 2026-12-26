@@ -201,10 +201,11 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
         filterTrainerId: session.trainerId,
       ),
 
-      // Tab 2: CTEVT Daily Log Book
+      // Tab 2: CTEVT 6-Stage Academic Hub (defaults to Daily Log Book, switchable across all 6 stages!)
       CtevtLogBookScreen(
         settings: widget.settings,
         filterTrainerId: session.trainerId,
+        embeddedInTab: true,
       ),
 
       // Tab 3: Assigned Trainees
@@ -292,39 +293,59 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
           children: [
             for (final item in [
               (
-                'Work Plan & CTEVT Syllabus',
-                'Track session completion & unit curriculum',
+                'Syllabus Modules & Work Plans',
+                '390h curriculum units, daily activities & auto-scheduler',
                 Icons.event_note_rounded,
                 ErpTone.brand,
                 () => Navigator.push(
                       context,
                       MaterialPageRoute(
                           builder: (_) => WorkPlanSyllabusScreen(
-                              settings: widget.settings)),
+                                settings: widget.settings,
+                                filterTrainerId: session.trainerId,
+                              )),
                     ),
               ),
               (
                 'CTEVT 4-Step Lesson Plans',
-                'Lesson objectives, tools, methodology & homework',
+                '15m Intro • 30m Demo • 60m Practice • 15m Check plans',
                 Icons.assignment_rounded,
                 ErpTone.purple,
                 () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) =>
-                              LessonPlanScreen(settings: widget.settings)),
+                          builder: (_) => LessonPlanScreen(
+                                settings: widget.settings,
+                                filterTrainerId: session.trainerId,
+                              )),
                     ),
               ),
               (
-                'Competency Evaluations',
-                'Mark trainee unit mastery & action plans',
+                'Competency Evaluations (20T + 80P)',
+                'Score Theory + Practical marks, rubric criteria & bulk score',
                 Icons.assessment_rounded,
                 ErpTone.success,
                 () => Navigator.push(
                       context,
                       MaterialPageRoute(
                           builder: (_) => CompetencyEvaluationScreen(
-                              settings: widget.settings)),
+                                settings: widget.settings,
+                                filterTrainerId: session.trainerId,
+                              )),
+                    ),
+              ),
+              (
+                'Training Progress & Final Reports',
+                'Module completion bars & CTEVT trainee final transcripts',
+                Icons.workspace_premium_rounded,
+                ErpTone.info,
+                () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => TrainingProgressScreen(
+                                settings: widget.settings,
+                                filterTrainerId: session.trainerId,
+                              )),
                     ),
               ),
               (

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import '../models/erp_models.dart';
 
@@ -127,6 +128,16 @@ class SupabaseApi {
   }
 
   // ---- ATTENDANCE ----
+  Future<List<AttendanceModel>> fetchAllAttendances({String? groupId}) async {
+    final rows = await _getList(
+      'attendances',
+      filters: groupId != null ? {'group_id': 'eq.$groupId'} : null,
+      order: 'date.desc',
+      limit: 1000,
+    );
+    return rows.map(AttendanceModel.fromJson).toList();
+  }
+
   Future<List<AttendanceModel>> fetchAttendance({
     required String groupId,
     required String date,
@@ -451,6 +462,42 @@ class SupabaseApi {
     final rows =
         await _getList('job_openings', order: 'created_at.desc', limit: 100);
     return rows.map(JobOpeningModel.fromJson).toList();
+  }
+
+  /// Uploads an evidence/lab photo directly to Supabase Storage (`media-uploads/logbook/...`)
+  /// and returns its permanent public URL.
+  Future<String> uploadEvidenceImage({
+    required Uint8List bytes,
+    required String fileName,
+    String contentType = 'image/jpeg',
+  }) async {
+    final cleanBase = baseUrl.endsWith('/')
+        ? baseUrl.substring(0, baseUrl.length - 1)
+        : baseUrl;
+    final safeName = fileName
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .toLowerCase();
+    final objectPath =
+        'logbook/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    final uploadUri =
+        Uri.parse('$cleanBase/storage/v1/object/media-uploads/$objectPath');
+    final res = await http
+        .post(
+          uploadUri,
+          headers: {
+            'apikey': anonKey,
+            'Authorization': 'Bearer $anonKey',
+            'Content-Type': contentType,
+            'x-upsert': 'true',
+          },
+          body: bytes,
+        )
+        .timeout(const Duration(seconds: 25));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception(
+          'Photo upload failed (${res.statusCode}): ${res.body}');
+    }
+    return '$cleanBase/storage/v1/object/public/media-uploads/$objectPath';
   }
 
   Future<bool> ping() async {

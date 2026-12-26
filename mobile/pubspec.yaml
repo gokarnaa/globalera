@@ -1,7 +1,7 @@
 name: global_era_erp
 description: "Global Era Technical School & KITE TVET ERP — Native Flutter Android App"
 publish_to: 'none'
-version: 1.8.2+15
+version: 1.9.0+16
 
 environment:
   sdk: ^3.10.0
@@ -22,6 +22,7 @@ dependencies:
   package_info_plus: ^8.3.0
   path_provider: ^2.1.5
   open_filex: ^4.7.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

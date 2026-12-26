@@ -1973,7 +1973,9 @@ class StudentQuickSheets {
                                                   ),
                                                 ),
                                                 Text(
-                                                  'Theory ${u.theoryHours}h • Practical ${u.practicalHours}h (${u.totalHours}h)',
+                                                  ev != null
+                                                      ? 'Theory ${ev.theoryMarks.toStringAsFixed(0)}/20 • Practical ${ev.practicalMarks.toStringAsFixed(0)}/80 • Total ${ev.totalMarks.toStringAsFixed(0)}%'
+                                                      : 'Theory ${u.theoryHours}h • Practical ${u.practicalHours}h (${u.totalHours}h)',
                                                   style: TextStyle(
                                                     fontSize: 11.5,
                                                     color: c.textMuted,
@@ -1983,9 +1985,11 @@ class StudentQuickSheets {
                                             ),
                                           ),
                                           ErpStatusBadge(
-                                            label: mastered
-                                                ? 'Competent ✓'
-                                                : 'In Progress',
+                                            label: ev != null
+                                                ? '${ev.grade} (${ev.totalMarks.toStringAsFixed(0)}%)'
+                                                : (mastered
+                                                    ? 'Competent ✓'
+                                                    : 'In Progress'),
                                             tone: mastered
                                                 ? ErpTone.success
                                                 : ErpTone.info,

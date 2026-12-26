@@ -59,8 +59,23 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
+            'CTEVT 6-Stage Academic Hub',
+            'Modules → Work Plan → Lesson → Log Book → Evaluation → Progress',
+            Icons.account_tree_rounded,
+            ErpTone.purple,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => WorkPlanSyllabusScreen(
+                      settings: settings,
+                      initialStage: 0,
+                    ),
+                  ),
+                ),
+          ),
+          (
             'Work Plan & CTEVT Syllabus',
-            'Unit-wise learning outcomes, tools & daily session progress',
+            'Daily planned activities, 5-tile cards & auto-schedule generator',
             Icons.event_note_rounded,
             ErpTone.brand,
             () => Navigator.push(
@@ -72,7 +87,7 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'CTEVT 4-Step Lesson Plans',
-            'Objectives, tools, methodology, assessment & homework',
+            'Intro 15m • Demo 30m • Practice 60m • Check 15m instructional cards',
             Icons.assignment_rounded,
             ErpTone.purple,
             () => Navigator.push(
@@ -82,8 +97,8 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
-            'CTEVT Daily Log Book',
-            'Daily delivered topics, practical skills & tools log',
+            'Daily Class & Lab Log Book',
+            'Theory/Practical hours, 90% attendance sync & lab photo evidence',
             Icons.auto_stories_rounded,
             ErpTone.info,
             () => Navigator.push(
@@ -94,7 +109,7 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Competency Evaluations',
-            'Unit mastery assessment & trainer action plans',
+            'Theory (/20) + Practical (/80) scorecards, grades & rubric criteria',
             Icons.assessment_rounded,
             ErpTone.teal,
             () => Navigator.push(
@@ -102,6 +117,18 @@ class MoreScreen extends StatelessWidget {
                   MaterialPageRoute(
                       builder: (_) =>
                           CompetencyEvaluationScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Training Progress & Final Reports',
+            'Unit completion, learning achievement & CTEVT final transcripts',
+            Icons.workspace_premium_rounded,
+            ErpTone.success,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          TrainingProgressScreen(settings: settings)),
                 ),
           ),
           (
