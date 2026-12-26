@@ -4,6 +4,7 @@ import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_academic_cards.dart';
 import '../widgets/erp_detail_sheet.dart';
 import '../widgets/erp_entity_card.dart';
 
@@ -707,7 +708,7 @@ class _AdmissionsScreenState extends State<AdmissionsScreen> {
   }
 }
 
-// 3. CTEVT 4-STEP LESSON PLAN (2-Tier Card + Full 6-Section Instructional Sheet + CRUD)
+// 3. CTEVT 4-STEP LESSON PLAN (100% Reference #2 Card + Reference #4 Step 1-4 Detail + Duplicate)
 class LessonPlanScreen extends StatefulWidget {
   final AppSettings settings;
   const LessonPlanScreen({super.key, required this.settings});
@@ -721,6 +722,7 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
   List<LessonPlanModel> _plans = [];
   List<TrainingGroupModel> _groups = [];
   List<WorkPlanModel> _workPlans = [];
+  List<CourseModel> _courses = [];
   String? _selectedGroupId;
 
   @override
@@ -735,14 +737,36 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
       widget.settings.api.fetchLessonPlans(),
       widget.settings.api.fetchGroups(),
       widget.settings.api.fetchWorkPlans(),
+      widget.settings.api.fetchCourses(),
     ]);
     if (!mounted) return;
     setState(() {
       _plans = res[0] as List<LessonPlanModel>;
       _groups = res[1] as List<TrainingGroupModel>;
       _workPlans = res[2] as List<WorkPlanModel>;
+      _courses = res[3] as List<CourseModel>;
       _loading = false;
     });
+  }
+
+  Future<void> _duplicateLessonPlan(LessonPlanModel lp) async {
+    await widget.settings.api.upsertLessonPlan(LessonPlanModel(
+      id: 'LP-${DateTime.now().millisecondsSinceEpoch}',
+      workPlanId: lp.workPlanId,
+      groupId: lp.groupId,
+      objectives: '${lp.objectives} (Copy)',
+      materialsNeeded: lp.materialsNeeded,
+      methodology: lp.methodology,
+      assessmentMethod: lp.assessmentMethod,
+      homework: lp.homework,
+      notes: lp.notes,
+    ));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('4-Step Lesson Plan duplicated!')),
+      );
+    }
+    _load();
   }
 
   Future<void> _openLessonPlanForm([LessonPlanModel? existing]) async {
@@ -756,13 +780,15 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
     final methCtrl = TextEditingController(
         text: existing?.methodology ?? 'Demonstration + Practical');
     final assCtrl = TextEditingController(
-        text: existing?.assessmentMethod ?? 'Practical Observation');
+        text: existing?.assessmentMethod ?? 'Direct Observation');
     final hwCtrl = TextEditingController(text: existing?.homework ?? '');
     final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           final batchWps = _workPlans
@@ -770,27 +796,43 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
               .toList();
           final validWpId =
               batchWps.any((w) => w.id == workPlanId) ? workPlanId : null;
+          final grp = _groups.where((g) => g.id == groupId).firstOrNull;
+          final crs = _courses.where((c) => c.id == grp?.courseId).firstOrNull;
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 18,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ErpFormSheetShell(
+            title: existing == null
+                ? 'Create CTEVT Lesson Plan'
+                : 'Edit CTEVT Lesson Plan',
+            subtitle:
+                '${crs?.title ?? grp?.groupCode ?? 'CTEVT Program'} • 4-Step Instructional Plan',
+            icon: Icons.assignment_rounded,
+            primaryLabel:
+                existing == null ? 'Save Lesson Plan' : 'Update Lesson Plan',
+            onDelete:
+                existing != null ? () => _deleteLessonPlan(existing) : null,
+            onSave: () async {
+              if (objCtrl.text.trim().isEmpty) return;
+              await widget.settings.api.upsertLessonPlan(LessonPlanModel(
+                id: existing?.id ??
+                    'LP-${DateTime.now().millisecondsSinceEpoch}',
+                workPlanId: validWpId,
+                groupId: groupId,
+                objectives: objCtrl.text.trim(),
+                materialsNeeded: matCtrl.text.trim(),
+                methodology: methCtrl.text.trim(),
+                assessmentMethod: assCtrl.text.trim(),
+                homework: hwCtrl.text.trim(),
+                notes: notesCtrl.text.trim(),
+              ));
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            children: [
+              ErpFormSectionCard(
+                title: 'Batch & Work Plan Session Link',
+                icon: Icons.layers_rounded,
                 children: [
-                  Text(
-                      existing == null
-                          ? 'Create CTEVT 4-Step Lesson Plan'
-                          : 'Edit Lesson Plan',
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  if (_groups.isNotEmpty)
+                  if (_groups.isNotEmpty) ...[
                     DropdownButtonFormField<String?>(
                       initialValue: _groups.any((g) => g.id == groupId)
                           ? groupId
@@ -809,7 +851,8 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
                         workPlanId = null;
                       }),
                     ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   DropdownButtonFormField<String?>(
                     initialValue: validWpId,
                     decoration: const InputDecoration(
@@ -827,66 +870,63 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
                     ],
                     onChanged: (v) => setSheet(() => workPlanId = v),
                   ),
-                  const SizedBox(height: 10),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Step 1 & 2 • Objectives & Teaching Methodology',
+                icon: Icons.track_changes_rounded,
+                tone: ErpTone.brand,
+                children: [
                   TextField(
                       controller: objCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                          labelText: '1. Learning Objectives *')),
-                  const SizedBox(height: 10),
-                  TextField(
-                      controller: matCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                          labelText: '2. Tools & Materials Needed')),
+                          labelText:
+                              'Step 1: Learning Objectives (सिकाइ उद्देश्यहरू) *')),
                   const SizedBox(height: 10),
                   TextField(
                       controller: methCtrl,
                       maxLines: 2,
                       decoration: const InputDecoration(
-                          labelText: '3. Teaching Methodology / Steps')),
+                          labelText:
+                              'Step 2: Learning Activities & Methodology')),
                   const SizedBox(height: 10),
+                  TextField(
+                      controller: matCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                          labelText: 'Tools, Equipment & Teaching Aids')),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Step 3 & 4 • Assessment & Consolidation',
+                icon: Icons.fact_check_rounded,
+                tone: ErpTone.success,
+                children: [
                   TextField(
                       controller: assCtrl,
                       decoration: const InputDecoration(
-                          labelText: '4. Assessment Method')),
+                          labelText: 'Step 3: Assessment & Verification Method')),
                   const SizedBox(height: 10),
                   TextField(
                       controller: hwCtrl,
                       maxLines: 2,
                       decoration: const InputDecoration(
-                          labelText: 'Homework / Lab Practice')),
+                          labelText:
+                              'Step 4: Consolidation / Homework / Practice')),
                   const SizedBox(height: 10),
                   TextField(
                       controller: notesCtrl,
                       maxLines: 2,
-                      decoration:
-                          const InputDecoration(labelText: 'Trainer Notes')),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      if (objCtrl.text.trim().isEmpty) return;
-                      await widget.settings.api
-                          .upsertLessonPlan(LessonPlanModel(
-                        id: existing?.id ??
-                            'LP-${DateTime.now().millisecondsSinceEpoch}',
-                        workPlanId: workPlanId,
-                        groupId: groupId,
-                        objectives: objCtrl.text.trim(),
-                        materialsNeeded: matCtrl.text.trim(),
-                        methodology: methCtrl.text.trim(),
-                        assessmentMethod: assCtrl.text.trim(),
-                        homework: hwCtrl.text.trim(),
-                        notes: notesCtrl.text.trim(),
-                      ));
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _load();
-                    },
-                    child: const Text('Save Lesson Plan'),
-                  ),
+                      decoration: const InputDecoration(
+                          labelText: 'Next Lesson / Trainer Notes')),
                 ],
               ),
-            ),
+              const ErpTipBanner(
+                text:
+                    'Tip: CTEVT 4-Step ढाँचा अनुसार सिकाइ उद्देश्य, शिक्षण गतिविधि, मूल्याङ्कन विधि र गृहकार्य स्पष्ट खुलाउनुहोस्।',
+              ),
+            ],
           );
         },
       ),
@@ -908,76 +948,107 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
     LessonPlanModel lp,
     TrainingGroupModel? grp,
     WorkPlanModel? wp,
+    CourseModel? crs,
   ) {
-    showErpDetailSheet(
+    showErpAcademicDetailSheet(
       context,
-      title: lp.objectives,
-      code: grp?.groupCode ?? lp.id,
-      subtitle: 'CTEVT 4-Step Instructional Plan',
-      statusLabel: wp != null ? 'Work Plan Linked' : '4-Step Ready',
-      tone: ErpTone.purple,
-      avatarIcon: Icons.assignment_rounded,
-      chips: [
+      screenTitle: 'Lesson Plan – Detail',
+      screenSubtitle: 'CTEVT 4-Step Instructional Plan',
+      categoryPill: '📋 Lesson',
+      heroTitle: lp.objectives,
+      heroBadges: [
+        const ErpStatusBadge(
+          label: '4-Step Plan',
+          tone: ErpTone.purple,
+          icon: Icons.layers_rounded,
+        ),
+        ErpStatusBadge(
+          label: wp != null ? 'Linked ✓' : 'Standalone',
+          tone: wp != null ? ErpTone.success : ErpTone.info,
+          icon: Icons.link_rounded,
+        ),
         if (grp != null)
-          ErpDetailChip(
-            label: 'Batch: ${grp.groupCode} (Shift ${grp.shift})',
-            icon: Icons.groups_rounded,
+          ErpStatusBadge(
+            label: '${grp.groupCode} (Shift ${grp.shift})',
             tone: ErpTone.brand,
+            icon: Icons.groups_rounded,
+          ),
+      ],
+      summaryFields: [
+        if (crs != null)
+          ErpCardField(
+            label: 'Course',
+            value: crs.title,
+            icon: Icons.school_rounded,
           ),
         if (wp != null)
-          ErpDetailChip(
-            label:
-                'Session: ${NepaliDateHelper.toBsShort(wp.planDate)} BS (${wp.plannedHours}h)',
-            icon: Icons.event_note_rounded,
-            tone: ErpTone.info,
+          ErpCardField(
+            label: 'Session',
+            value:
+                '${NepaliDateHelper.toBsShort(wp.planDate)} BS (${wp.plannedHours}h)',
+            icon: Icons.calendar_today_rounded,
           ),
       ],
-      sections: [
-        ErpDetailSection(
-          title: 'Step 1 • Learning Objectives (सिकाइ उद्देश्यहरू)',
+      steps: [
+        ErpAcademicStep(
+          stepBadge: 'Step 1',
+          stepSubtitle: 'Learning Objectives',
+          nepaliAndEnglishTitle: 'सिकाइ उद्देश्यहरू (Learning Objectives)',
           content: lp.objectives,
-          icon: Icons.flag_outlined,
-          tone: ErpTone.brand,
+          icon: Icons.track_changes_rounded,
+          tone: ErpTone.purple,
+          filterCategory: 'Lesson Content',
         ),
-        if (lp.materialsNeeded != null &&
-            lp.materialsNeeded!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Step 2 • Tools & Teaching Aids (शैक्षिक सामग्री तथा औजार)',
-            content: lp.materialsNeeded!,
-            icon: Icons.handyman_outlined,
-            tone: ErpTone.teal,
-          ),
-        if (lp.methodology != null && lp.methodology!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Step 3 • Presentation & Methodology (शिक्षण तथा अभ्यास विधि)',
-            content: lp.methodology!,
-            icon: Icons.co_present_rounded,
-            tone: ErpTone.purple,
-          ),
-        if (lp.assessmentMethod != null &&
-            lp.assessmentMethod!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Step 4 • Assessment & Verification (मूल्याङ्कन विधि)',
-            content: lp.assessmentMethod!,
-            icon: Icons.fact_check_outlined,
-            tone: ErpTone.success,
-          ),
-        if (lp.homework != null && lp.homework!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Homework & Follow-Up Practice (गृहकार्य / थप अभ्यास)',
-            content: lp.homework!,
-            icon: Icons.home_work_outlined,
+        ErpAcademicStep(
+          stepBadge: 'Step 2',
+          stepSubtitle: 'Learning Activities',
+          nepaliAndEnglishTitle: 'सिकाइ गतिविधि (Learning Activities)',
+          content: (lp.methodology != null && lp.methodology!.trim().isNotEmpty)
+              ? lp.methodology!
+              : 'Demonstration, guided hands-on practice & coaching',
+          secondaryTitle: (lp.materialsNeeded != null &&
+                  lp.materialsNeeded!.trim().isNotEmpty)
+              ? 'Tools, Equipment & Materials (शैक्षिक सामग्री)'
+              : null,
+          secondaryContent: lp.materialsNeeded,
+          icon: Icons.play_arrow_rounded,
+          tone: ErpTone.info,
+          filterCategory: 'Materials & Aids',
+        ),
+        ErpAcademicStep(
+          stepBadge: 'Step 3',
+          stepSubtitle: 'Assessment',
+          nepaliAndEnglishTitle: 'मूल्याङ्कन विधि र मापदण्ड (Assessment)',
+          content: (lp.assessmentMethod != null &&
+                  lp.assessmentMethod!.trim().isNotEmpty)
+              ? lp.assessmentMethod!
+              : 'Direct practical observation & oral questioning',
+          icon: Icons.fact_check_rounded,
+          tone: ErpTone.success,
+          filterCategory: 'Assessment',
+        ),
+        if ((lp.homework != null && lp.homework!.trim().isNotEmpty) ||
+            (lp.notes != null && lp.notes!.trim().isNotEmpty))
+          ErpAcademicStep(
+            stepBadge: 'Step 4',
+            stepSubtitle: 'Consolidation',
+            nepaliAndEnglishTitle: 'समापन / एकीकरण (Consolidation & Practice)',
+            content: (lp.homework != null && lp.homework!.trim().isNotEmpty)
+                ? lp.homework!
+                : 'Recap of key safety steps and practical procedures.',
+            secondaryTitle:
+                (lp.notes != null && lp.notes!.trim().isNotEmpty)
+                    ? 'अर्को पाठ / प्रशिक्षक नोट्स (Trainer Notes)'
+                    : null,
+            secondaryContent: lp.notes,
+            icon: Icons.flag_rounded,
             tone: ErpTone.warning,
-          ),
-        if (lp.notes != null && lp.notes!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Trainer Notes',
-            content: lp.notes!,
-            icon: Icons.sticky_note_2_outlined,
-            tone: ErpTone.neutral,
+            filterCategory: 'Notes',
           ),
       ],
+      editButtonLabel: 'Edit Lesson Plan',
       onEdit: () => _openLessonPlanForm(lp),
+      onDuplicate: () => _duplicateLessonPlan(lp),
       onDelete: () => _deleteLessonPlan(lp),
     );
   }
@@ -1064,66 +1135,44 @@ class _LessonPlanScreenState extends State<LessonPlanScreen> {
                             final grp = _groups
                                 .where((g) => g.id == lp.groupId)
                                 .firstOrNull;
+                            final crs = _courses
+                                .where((c) => c.id == grp?.courseId)
+                                .firstOrNull;
                             final wp = _workPlans
                                 .where((w) => w.id == lp.workPlanId)
                                 .firstOrNull;
 
-                            return ErpEntityCard(
-                              title: lp.objectives,
-                              code: grp?.groupCode ?? 'LP',
-                              subtitle: wp != null
+                            return ErpLessonPlanCard(
+                              badgeLabel: wp != null ? 'Linked ✓' : '4-Step',
+                              badgeTone:
+                                  wp != null ? ErpTone.success : ErpTone.purple,
+                              objectiveText: lp.objectives,
+                              primaryTag: crs?.title ??
+                                  grp?.groupCode ??
+                                  'CTEVT Program',
+                              secondaryTag: '4-Step Plan',
+                              metaLeft: wp != null
                                   ? 'Session: ${NepaliDateHelper.toBsShort(wp.planDate)} BS'
-                                  : '4-Step Plan',
-                              statusLabel:
-                                  wp != null ? 'Linked ✓' : '4-Step Plan',
-                              tone: ErpTone.purple,
-                              avatarIcon: Icons.assignment_rounded,
-                              onTap: () => _showLessonPlanDetail(lp, grp, wp),
-                              fields: [
-                                ErpCardField(
-                                  label: 'Methodology',
-                                  value: lp.methodology ?? 'Practical Demo',
-                                  icon: Icons.co_present_outlined,
-                                ),
-                                ErpCardField(
-                                  label: 'Assessment',
-                                  value: lp.assessmentMethod ?? 'Observation',
-                                  icon: Icons.fact_check_outlined,
-                                ),
-                                if (lp.materialsNeeded != null &&
-                                    lp.materialsNeeded!.trim().isNotEmpty)
-                                  ErpCardField(
-                                    label: 'Materials & Aids',
-                                    value: lp.materialsNeeded!,
-                                    icon: Icons.handyman_outlined,
-                                    fullWidth: true,
-                                  ),
-                              ],
-                              previewLabel: (lp.homework != null &&
-                                      lp.homework!.trim().isNotEmpty)
-                                  ? 'Homework / Practice'
-                                  : (lp.notes != null &&
-                                          lp.notes!.trim().isNotEmpty
-                                      ? 'Trainer Notes'
-                                      : null),
-                              previewText: (lp.homework != null &&
-                                      lp.homework!.trim().isNotEmpty)
-                                  ? lp.homework
-                                  : lp.notes,
-                              actions: [
-                                ErpCardAction(
-                                  label: 'Edit Lesson Plan',
-                                  icon: Icons.edit_outlined,
-                                  tone: ErpTone.info,
-                                  onTap: () => _openLessonPlanForm(lp),
-                                ),
-                                ErpCardAction(
-                                  label: 'Delete Lesson Plan',
-                                  icon: Icons.delete_outline_rounded,
-                                  tone: ErpTone.danger,
-                                  onTap: () => _deleteLessonPlan(lp),
-                                ),
-                              ],
+                                  : 'Batch: ${grp?.groupCode ?? 'All'}',
+                              metaMiddle:
+                                  'Duration: ${wp?.plannedHours ?? 2} Hours',
+                              metaRightPill:
+                                  grp != null ? 'Shift ${grp.shift}' : null,
+                              box1Label: 'Methodology',
+                              box1Value:
+                                  lp.methodology ?? 'Demonstration + Practical',
+                              box2Label: 'Assessment',
+                              box2Value:
+                                  lp.assessmentMethod ?? 'Direct observation',
+                              row1Title: 'Materials & Aids',
+                              row1Subtitle: lp.materialsNeeded,
+                              row2Title: 'Homework / Practice',
+                              row2Subtitle: lp.homework ?? lp.notes,
+                              onView: () =>
+                                  _showLessonPlanDetail(lp, grp, wp, crs),
+                              onEdit: () => _openLessonPlanForm(lp),
+                              onDuplicate: () => _duplicateLessonPlan(lp),
+                              onDelete: () => _deleteLessonPlan(lp),
                             );
                           },
                         ),

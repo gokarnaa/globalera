@@ -4,10 +4,10 @@ import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
-import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_academic_cards.dart';
 import '../widgets/erp_entity_card.dart';
 
-// 1. CTEVT DAILY LOG BOOK (Web-Exact: Linked to Batch + Lesson Plan + 2-Tier Card & 360° Sheet)
+// 1. CTEVT DAILY LOG BOOK (Premium Ribbon Card + Step 1–4 Detail View + Sectioned Form)
 class CtevtLogBookScreen extends StatefulWidget {
   final AppSettings settings;
   final String? filterTrainerId;
@@ -57,6 +57,23 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
     });
   }
 
+  Future<void> _updateLogDeliveryStatus(
+      LogBookModel lb, bool delivered) async {
+    await widget.settings.api.upsertLogBook(LogBookModel(
+      id: lb.id,
+      lessonPlanId: lb.lessonPlanId,
+      groupId: lb.groupId,
+      deliveryDate: lb.deliveryDate,
+      topicsCovered: lb.topicsCovered,
+      materialsUsed: lb.materialsUsed,
+      skillsLearned: lb.skillsLearned,
+      actualHours: lb.actualHours,
+      isDelivered: delivered,
+      trainerNotes: lb.trainerNotes,
+    ));
+    _load();
+  }
+
   Future<void> _openLogForm([LogBookModel? existing]) async {
     String? groupId = existing?.groupId ??
         _selectedGroupId ??
@@ -81,6 +98,8 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           final batchLessons = _lessonPlans
@@ -89,28 +108,42 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
           final validLpId = batchLessons.any((lp) => lp.id == lessonPlanId)
               ? lessonPlanId
               : null;
+          final grp = _groups.where((g) => g.id == groupId).firstOrNull;
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 18,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ErpFormSheetShell(
+            title: existing == null
+                ? 'Add CTEVT Daily Log Book'
+                : 'Edit Daily Log Book',
+            subtitle: grp != null
+                ? '${grp.groupCode} (Shift ${grp.shift}) • Instructional Delivery Log'
+                : 'Daily Class & Lab Execution Log',
+            icon: Icons.auto_stories_rounded,
+            primaryLabel: existing == null ? 'Save Log Entry' : 'Update Log',
+            onDelete: existing != null ? () => _deleteLog(existing) : null,
+            onSave: () async {
+              if (topicsCtrl.text.trim().isEmpty) return;
+              await widget.settings.api.upsertLogBook(LogBookModel(
+                id: existing?.id ??
+                    'LOG-${DateTime.now().millisecondsSinceEpoch}',
+                lessonPlanId: lessonPlanId,
+                groupId: groupId,
+                deliveryDate: picked.toIso8601String().substring(0, 10),
+                topicsCovered: topicsCtrl.text.trim(),
+                skillsLearned: skillsCtrl.text.trim(),
+                materialsUsed: materialsCtrl.text.trim(),
+                actualHours: int.tryParse(hoursCtrl.text.trim()) ?? 2,
+                isDelivered: isDelivered,
+                trainerNotes: notesCtrl.text.trim(),
+              ));
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            children: [
+              ErpFormSectionCard(
+                title: 'Batch & Lesson Plan Link',
+                icon: Icons.layers_rounded,
                 children: [
-                  Text(
-                    existing == null
-                        ? 'Add CTEVT Daily Log Book'
-                        : 'Edit Log Book Entry',
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_groups.isNotEmpty)
+                  if (_groups.isNotEmpty) ...[
                     DropdownButtonFormField<String?>(
                       initialValue: _groups.any((g) => g.id == groupId)
                           ? groupId
@@ -129,7 +162,8 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
                         lessonPlanId = null;
                       }),
                     ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   DropdownButtonFormField<String?>(
                     initialValue: validLpId,
                     decoration: const InputDecoration(
@@ -160,60 +194,82 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
                       });
                     },
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final d = await showDatePicker(
-                        context: ctx,
-                        initialDate: picked,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime(2030),
-                      );
-                      if (d != null) setSheet(() => picked = d);
-                    },
-                    icon: const Icon(Icons.event_rounded),
-                    label: Text(NepaliDateHelper.formatDualDate(picked)),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Delivery Schedule',
+                icon: Icons.calendar_month_rounded,
+                tone: ErpTone.info,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: picked,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2030),
+                            );
+                            if (d != null) setSheet(() => picked = d);
+                          },
+                          icon: const Icon(Icons.event_rounded),
+                          label: Text(
+                            NepaliDateHelper.formatDualDate(picked),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: hoursCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText: 'Hours *', suffixText: 'hrs'),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Delivered Content & Practical Execution',
+                icon: Icons.menu_book_rounded,
+                tone: ErpTone.success,
+                children: [
                   TextField(
                     controller: topicsCtrl,
                     maxLines: 3,
-                    decoration:
-                        const InputDecoration(labelText: 'Topics Covered *'),
+                    decoration: const InputDecoration(
+                        labelText: 'Topics Covered (सिकाइएको विषय) *'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: skillsCtrl,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                        labelText: 'Practical Skills Learned'),
+                        labelText: 'Practical Skills Learned (प्रयोगात्मक सीप)'),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: materialsCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'Tools & Materials Used'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 92,
-                        child: TextField(
-                          controller: hoursCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: 'Hours'),
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: materialsCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Tools & Materials Used'),
                   ),
-                  const SizedBox(height: 8),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Status & Trainer Notes',
+                icon: Icons.info_outline_rounded,
+                tone: ErpTone.neutral,
+                children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Session Delivered'),
+                    title: const Text('Session Delivered Successfully',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
                     value: isDelivered,
                     onChanged: (v) => setSheet(() => isDelivered = v),
                   ),
@@ -221,33 +277,15 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
                     controller: notesCtrl,
                     maxLines: 2,
                     decoration:
-                        const InputDecoration(labelText: 'Trainer Notes'),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      if (topicsCtrl.text.trim().isEmpty) return;
-                      await widget.settings.api.upsertLogBook(LogBookModel(
-                        id: existing?.id ??
-                            'LOG-${DateTime.now().millisecondsSinceEpoch}',
-                        lessonPlanId: lessonPlanId,
-                        groupId: groupId,
-                        deliveryDate: picked.toIso8601String().substring(0, 10),
-                        topicsCovered: topicsCtrl.text.trim(),
-                        skillsLearned: skillsCtrl.text.trim(),
-                        materialsUsed: materialsCtrl.text.trim(),
-                        actualHours: int.tryParse(hoursCtrl.text.trim()) ?? 2,
-                        isDelivered: isDelivered,
-                        trainerNotes: notesCtrl.text.trim(),
-                      ));
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _load();
-                    },
-                    child: const Text('Save Log Book Entry'),
+                        const InputDecoration(labelText: 'Trainer Remarks'),
                   ),
                 ],
               ),
-            ),
+              const ErpTipBanner(
+                text:
+                    'Tip: आज सिकाइएको मुख्य विषयवस्तु, प्रयोगात्मक सीप र प्रयोग गरिएका औजारहरू स्पष्ट उल्लेख गर्नुहोस्।',
+              ),
+            ],
           );
         },
       ),
@@ -268,87 +306,93 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
   void _showLogDetail(
       LogBookModel lb, TrainingGroupModel? grp, LessonPlanModel? lp) {
     final bsDate = NepaliDateHelper.toBsShort(lb.deliveryDate);
-    showErpDetailSheet(
+    showErpAcademicDetailSheet(
       context,
-      title: lb.topicsCovered,
-      code: grp?.groupCode ?? lb.id,
-      subtitle: '$bsDate BS (${lb.deliveryDate})',
-      statusLabel: lb.isDelivered ? 'Delivered' : 'Draft',
-      tone: lb.isDelivered ? ErpTone.success : ErpTone.warning,
-      avatarText: '${lb.actualHours}h',
-      chips: [
-        if (grp != null)
-          ErpDetailChip(
-            label: 'Batch: ${grp.groupCode} (Shift ${grp.shift})',
-            icon: Icons.groups_rounded,
-            tone: ErpTone.brand,
+      screenTitle: 'Daily Log Book – Detail',
+      screenSubtitle: 'CTEVT Daily Instructional Delivery Record',
+      categoryPill: grp != null ? 'Batch ${grp.groupCode}' : 'Daily Log',
+      heroTitle: lb.topicsCovered,
+      heroBadges: [
+        ErpStatusBadge(
+          label: lb.isDelivered ? 'Delivered ✓' : 'Draft',
+          tone: lb.isDelivered ? ErpTone.success : ErpTone.warning,
+        ),
+        ErpStatusBadge(
+          label: '${lb.actualHours} Hours',
+          tone: ErpTone.purple,
+          icon: Icons.access_time_rounded,
+        ),
+        if (lp != null)
+          const ErpStatusBadge(
+            label: 'Lesson Plan Linked ✓',
+            tone: ErpTone.info,
+            icon: Icons.link_rounded,
           ),
-        ErpDetailChip(
-          label: 'Date: $bsDate BS • ${lb.deliveryDate} AD',
+      ],
+      summaryFields: [
+        ErpCardField(
+          label: 'Date',
+          value: '$bsDate BS (${lb.deliveryDate})',
           icon: Icons.calendar_today_rounded,
-          tone: ErpTone.info,
         ),
-        ErpDetailChip(
-          label: 'Actual Hours: ${lb.actualHours} hrs',
-          icon: Icons.timer_outlined,
-          tone: ErpTone.teal,
-        ),
+        if (grp != null)
+          ErpCardField(
+            label: 'Shift',
+            value: 'Shift ${grp.shift}',
+            icon: Icons.groups_rounded,
+          ),
       ],
-      fields: [
-        ErpCardField(
-          label: 'Training Batch',
-          value: grp != null ? '${grp.groupCode} (Shift ${grp.shift})' : '—',
-          icon: Icons.groups_outlined,
-        ),
-        ErpCardField(
-          label: 'Delivery Hours',
-          value: '${lb.actualHours} Hours',
-          icon: Icons.schedule_rounded,
-        ),
-        ErpCardField(
-          label: 'Lesson Plan Link',
-          value: lp != null ? 'Linked to CTEVT Lesson Plan' : 'Manual Entry',
-          icon: Icons.link_rounded,
-          fullWidth: true,
-        ),
-      ],
-      sections: [
-        ErpDetailSection(
-          title: 'Topics Covered (सिकाइएको मुख्य विषयवस्तु)',
+      steps: [
+        ErpAcademicStep(
+          stepBadge: 'Step 1',
+          stepSubtitle: 'Topics Covered',
+          nepaliAndEnglishTitle: 'सिकाइएको विषयवस्तु (Topics Covered)',
           content: lb.topicsCovered,
           icon: Icons.auto_stories_rounded,
-          tone: ErpTone.brand,
+          tone: ErpTone.purple,
+          filterCategory: 'Topics & Skills',
         ),
         if (lb.skillsLearned != null && lb.skillsLearned!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Practical Skills Learned (प्रयोगात्मक सीपहरू)',
+          ErpAcademicStep(
+            stepBadge: 'Step 2',
+            stepSubtitle: 'Practical Skills',
+            nepaliAndEnglishTitle:
+                'प्रयोगात्मक सीप अभ्यास (Practical Skills Learned)',
             content: lb.skillsLearned!,
             icon: Icons.precision_manufacturing_rounded,
             tone: ErpTone.success,
+            filterCategory: 'Topics & Skills',
           ),
         if (lb.materialsUsed != null && lb.materialsUsed!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Tools, Equipment & Materials Used (प्रयोग गरिएका सामग्री)',
+          ErpAcademicStep(
+            stepBadge: 'Step 3',
+            stepSubtitle: 'Tools & Aids',
+            nepaliAndEnglishTitle:
+                'प्रयोग गरिएका औजार र सामग्री (Materials Used)',
             content: lb.materialsUsed!,
-            icon: Icons.handyman_outlined,
+            icon: Icons.handyman_rounded,
             tone: ErpTone.info,
+            filterCategory: 'Materials & Notes',
           ),
-        if (lp != null)
-          ErpDetailSection(
-            title: 'Linked Lesson Plan Objectives',
-            content:
-                '${lp.objectives}${lp.methodology != null ? '\n\nMethodology: ${lp.methodology}' : ''}',
-            icon: Icons.assignment_outlined,
-            tone: ErpTone.purple,
-          ),
-        if (lb.trainerNotes != null && lb.trainerNotes!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Trainer Remarks & Attendance Note',
-            content: lb.trainerNotes!,
-            icon: Icons.rate_review_outlined,
-            tone: ErpTone.neutral,
+        if ((lb.trainerNotes != null && lb.trainerNotes!.trim().isNotEmpty) ||
+            lp != null)
+          ErpAcademicStep(
+            stepBadge: 'Step 4',
+            stepSubtitle: 'Remarks & Link',
+            nepaliAndEnglishTitle: 'प्रशिक्षक टिप्पणी (Trainer Remarks)',
+            content: (lb.trainerNotes != null &&
+                    lb.trainerNotes!.trim().isNotEmpty)
+                ? lb.trainerNotes!
+                : 'Session completed according to schedule.',
+            secondaryTitle:
+                lp != null ? 'Linked CTEVT Lesson Plan Objective' : null,
+            secondaryContent: lp?.objectives,
+            icon: Icons.flag_rounded,
+            tone: ErpTone.warning,
+            filterCategory: 'Materials & Notes',
           ),
       ],
+      editButtonLabel: 'Edit Log Book',
       onEdit: () => _openLogForm(lb),
       onDelete: () => _deleteLog(lb),
     );
@@ -360,7 +404,8 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
     final scopedLogs = (widget.filterTrainerId != null &&
             widget.filterTrainerId!.isNotEmpty)
         ? _logs
-            .where((l) => l.groupId != null && trainerGroupIds.contains(l.groupId))
+            .where(
+                (l) => l.groupId != null && trainerGroupIds.contains(l.groupId))
             .toList()
         : _logs;
     final visibleLogs = _selectedGroupId == null
@@ -456,65 +501,50 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
                                 .firstOrNull;
                             final bs =
                                 NepaliDateHelper.toBsShort(lb.deliveryDate);
+                            final dt = DateTime.tryParse(lb.deliveryDate);
+                            final dayStr = dt != null
+                                ? '${DateFormat('EEEE').format(dt)} • ${lb.deliveryDate}'
+                                : lb.deliveryDate;
 
-                            return ErpEntityCard(
-                              title: lb.topicsCovered,
-                              code: grp?.groupCode ?? 'LOG',
-                              subtitle: '$bs BS (${lb.deliveryDate})',
+                            return ErpWorkPlanCard(
+                              dateTitle: '$bs BS',
+                              daySubtitle: dayStr,
+                              hoursLabel: '${lb.actualHours} hrs',
                               statusLabel:
                                   lb.isDelivered ? 'Delivered' : 'Draft',
-                              tone: lb.isDelivered
+                              statusTone: lb.isDelivered
                                   ? ErpTone.success
                                   : ErpTone.warning,
-                              avatarText: '${lb.actualHours}h',
-                              onTap: () => _showLogDetail(lb, grp, lp),
-                              fields: [
-                                ErpCardField(
-                                  label: 'Session Date',
-                                  value: '$bs BS',
-                                  icon: Icons.event_outlined,
-                                ),
-                                ErpCardField(
-                                  label: 'Duration',
-                                  value: '${lb.actualHours} Hours',
-                                  icon: Icons.schedule_rounded,
-                                ),
-                                ErpCardField(
-                                  label: 'Materials Used',
-                                  value: (lb.materialsUsed != null &&
-                                          lb.materialsUsed!.isNotEmpty)
-                                      ? lb.materialsUsed!
-                                      : 'Standard Lab Kit',
-                                  icon: Icons.handyman_outlined,
-                                ),
-                                ErpCardField(
-                                  label: 'Lesson Plan',
-                                  value: lp != null ? 'Linked ✓' : 'Manual',
-                                  icon: Icons.assignment_turned_in_outlined,
-                                ),
-                              ],
-                              previewLabel: (lb.skillsLearned != null &&
+                              statusOptions: const ['Delivered', 'Draft'],
+                              onStatusChanged: (st) =>
+                                  _updateLogDeliveryStatus(
+                                      lb, st == 'Delivered'),
+                              ribbonBadge: grp?.groupCode ?? 'Daily Log',
+                              ribbonIcon: Icons.auto_stories_rounded,
+                              unitTitle: lb.topicsCovered,
+                              primaryStripLabel: 'Skills',
+                              primaryStripIcon:
+                                  Icons.precision_manufacturing_rounded,
+                              primaryStripText: (lb.skillsLearned != null &&
                                       lb.skillsLearned!.trim().isNotEmpty)
-                                  ? 'Practical Skills Learned'
-                                  : 'Trainer Notes',
-                              previewText: (lb.skillsLearned != null &&
-                                      lb.skillsLearned!.trim().isNotEmpty)
-                                  ? lb.skillsLearned
-                                  : lb.trainerNotes,
-                              actions: [
-                                ErpCardAction(
-                                  label: 'Edit Log',
-                                  icon: Icons.edit_outlined,
-                                  tone: ErpTone.info,
-                                  onTap: () => _openLogForm(lb),
-                                ),
-                                ErpCardAction(
-                                  label: 'Delete Log',
-                                  icon: Icons.delete_outline_rounded,
-                                  tone: ErpTone.danger,
-                                  onTap: () => _deleteLog(lb),
-                                ),
-                              ],
+                                  ? lb.skillsLearned!
+                                  : lb.topicsCovered,
+                              primaryStripTone: ErpTone.success,
+                              secondaryStripLabel: 'Materials',
+                              secondaryStripIcon: Icons.handyman_rounded,
+                              secondaryStripText: (lb.materialsUsed != null &&
+                                      lb.materialsUsed!.trim().isNotEmpty)
+                                  ? lb.materialsUsed!
+                                  : (lb.trainerNotes ??
+                                      'Standard Workshop Tools'),
+                              secondaryStripTone: ErpTone.purple,
+                              footerPillText:
+                                  lp != null ? 'Plan Linked ✓' : 'Manual Log',
+                              footerMetricLabel: 'Delivered',
+                              footerMetricValue: '${lb.actualHours} hrs',
+                              onView: () => _showLogDetail(lb, grp, lp),
+                              onEdit: () => _openLogForm(lb),
+                              onDelete: () => _deleteLog(lb),
                             );
                           },
                         ),
@@ -526,7 +556,7 @@ class _CtevtLogBookScreenState extends State<CtevtLogBookScreen> {
   }
 }
 
-// 2. WORK PLAN & CTEVT SYLLABUS (2-Tier Card + Full 360° Curriculum Reader + Full CRUD)
+// 2. WORK PLAN & CTEVT SYLLABUS (100% Reference #1, #3 & #4 Design!)
 class WorkPlanSyllabusScreen extends StatefulWidget {
   final AppSettings settings;
   const WorkPlanSyllabusScreen({super.key, required this.settings});
@@ -568,8 +598,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
     });
   }
 
-  Future<void> _togglePlanStatus(WorkPlanModel wp) async {
-    final next = wp.status == 'Completed' ? 'Pending' : 'Completed';
+  Future<void> _updatePlanStatus(WorkPlanModel wp, String nextStatus) async {
     await widget.settings.api.upsertWorkPlan(WorkPlanModel(
       id: wp.id,
       groupId: wp.groupId,
@@ -579,8 +608,30 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
       theoryAspect: wp.theoryAspect,
       practicalAspect: wp.practicalAspect,
       plannedHours: wp.plannedHours,
-      status: next,
+      status: nextStatus,
     ));
+    _load();
+  }
+
+  Future<void> _duplicateWorkPlan(WorkPlanModel wp) async {
+    final nextDt =
+        (DateTime.tryParse(wp.planDate) ?? DateTime.now()).add(const Duration(days: 1));
+    await widget.settings.api.upsertWorkPlan(WorkPlanModel(
+      id: 'WP-${DateTime.now().millisecondsSinceEpoch}',
+      groupId: wp.groupId,
+      syllabusId: wp.syllabusId,
+      planDate: nextDt.toIso8601String().substring(0, 10),
+      dayName: DateFormat('EEEE').format(nextDt),
+      theoryAspect: wp.theoryAspect,
+      practicalAspect: wp.practicalAspect,
+      plannedHours: wp.plannedHours,
+      status: 'Pending',
+    ));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Work Plan session duplicated!')),
+      );
+    }
     _load();
   }
 
@@ -597,39 +648,96 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
     final hoursCtrl =
         TextEditingController(text: '${existing?.plannedHours ?? 2}');
     String status = existing?.status ?? 'Pending';
+    final checklist = <String>{
+      if ((existing?.theoryAspect ?? '').isNotEmpty) 'Theory Defined',
+      if ((existing?.practicalAspect ?? '').isNotEmpty) 'Practical Defined',
+      'Time Allocated',
+    };
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           final grp = _groups.where((g) => g.id == groupId).firstOrNull;
+          final crs = _courses.where((c) => c.id == grp?.courseId).firstOrNull;
           final courseSyllabi = grp?.courseId == null
               ? _syllabi
               : _syllabi.where((s) => s.courseId == grp!.courseId).toList();
           final validSylId =
               courseSyllabi.any((s) => s.id == syllabusId) ? syllabusId : null;
+          final pickedSyl =
+              courseSyllabi.where((s) => s.id == validSylId).firstOrNull;
+          final unitSessions = validSylId == null
+              ? 1
+              : _plans.where((p) => p.syllabusId == validSylId).length +
+                  (existing == null ? 1 : 0);
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 18,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ErpFormSheetShell(
+            title: existing == null ? 'Create Work Plan' : 'Edit Work Plan',
+            subtitle:
+                '${crs?.title ?? grp?.groupCode ?? 'CTEVT Course'} • Daily Class Execution Plan',
+            icon: Icons.event_note_rounded,
+            primaryLabel:
+                existing == null ? 'Save Work Plan' : 'Update Work Plan',
+            onDelete: existing != null
+                ? () => _deleteWorkPlan(
+                    existing, pickedSyl?.title ?? 'Work Plan Session')
+                : null,
+            onSave: () async {
+              await widget.settings.api.upsertWorkPlan(WorkPlanModel(
+                id: existing?.id ??
+                    'WP-${DateTime.now().millisecondsSinceEpoch}',
+                groupId: groupId,
+                syllabusId: validSylId,
+                planDate: picked.toIso8601String().substring(0, 10),
+                dayName: DateFormat('EEEE').format(picked),
+                theoryAspect: theoryCtrl.text.trim(),
+                practicalAspect: practicalCtrl.text.trim(),
+                plannedHours: int.tryParse(hoursCtrl.text.trim()) ?? 2,
+                status: status,
+              ));
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            children: [
+              // Unit Overview Summary Strip (Matches Reference #1)
+              if (pickedSyl != null)
+                ErpFormSectionCard(
+                  title: 'Unit Overview',
+                  icon: Icons.school_rounded,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      children: [
+                        ErpStatusBadge(
+                          label: 'Unit ${pickedSyl.unitNo}',
+                          tone: ErpTone.purple,
+                          icon: Icons.layers_rounded,
+                        ),
+                        ErpStatusBadge(
+                          label: 'Total Hours: ${pickedSyl.totalHours} hrs',
+                          tone: ErpTone.info,
+                          icon: Icons.access_time_rounded,
+                        ),
+                        ErpStatusBadge(
+                          label: 'Sessions: $unitSessions',
+                          tone: ErpTone.success,
+                          icon: Icons.format_list_numbered_rounded,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+              ErpFormSectionCard(
+                title: 'Lesson / Unit Information',
+                icon: Icons.layers_rounded,
                 children: [
-                  Text(
-                      existing == null
-                          ? 'Add Work Plan Session'
-                          : 'Edit Work Plan Session',
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  if (_groups.isNotEmpty)
+                  if (_groups.isNotEmpty) ...[
                     DropdownButtonFormField<String?>(
                       initialValue: _groups.any((g) => g.id == groupId)
                           ? groupId
@@ -648,100 +756,148 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                         syllabusId = null;
                       }),
                     ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   DropdownButtonFormField<String?>(
                     initialValue: validSylId,
                     decoration:
-                        const InputDecoration(labelText: 'Syllabus Unit'),
+                        const InputDecoration(labelText: 'Syllabus Unit *'),
                     items: [
                       const DropdownMenuItem<String?>(
                           value: null, child: Text('Select Syllabus Unit')),
                       ...courseSyllabi.map((s) => DropdownMenuItem<String?>(
                             value: s.id,
-                            child: Text('Unit ${s.unitNo}: ${s.title}',
+                            child: Text(
+                                'Unit ${s.unitNo}: ${s.title} (${s.totalHours} hrs)',
                                 overflow: TextOverflow.ellipsis),
                           )),
                     ],
                     onChanged: (v) => setSheet(() => syllabusId = v),
                   ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final d = await showDatePicker(
-                        context: ctx,
-                        initialDate: picked,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime(2030),
-                      );
-                      if (d != null) setSheet(() => picked = d);
-                    },
-                    icon: const Icon(Icons.event_rounded),
-                    label: Text(NepaliDateHelper.formatDualDate(picked)),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: theoryCtrl,
-                    maxLines: 2,
-                    decoration:
-                        const InputDecoration(labelText: 'Theory Aspect'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: practicalCtrl,
-                    maxLines: 3,
-                    decoration:
-                        const InputDecoration(labelText: 'Practical Aspect'),
-                  ),
-                  const SizedBox(height: 10),
+                ],
+              ),
+
+              ErpFormSectionCard(
+                title: 'Plan Schedule',
+                icon: Icons.calendar_month_rounded,
+                tone: ErpTone.info,
+                children: [
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: hoursCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration:
-                              const InputDecoration(labelText: 'Planned Hours'),
+                        flex: 2,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: picked,
+                              firstDate: DateTime(2024),
+                              lastDate: DateTime(2030),
+                            );
+                            if (d != null) setSheet(() => picked = d);
+                          },
+                          icon: const Icon(Icons.event_rounded),
+                          label: Text(
+                            '${NepaliDateHelper.toBsShort(picked.toIso8601String())} BS • ${DateFormat('EEEE').format(picked)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: status,
-                          decoration:
-                              const InputDecoration(labelText: 'Status'),
-                          items: ['Pending', 'Completed', 'Rescheduled']
-                              .map((st) => DropdownMenuItem(
-                                  value: st, child: Text(st)))
-                              .toList(),
-                          onChanged: (v) =>
-                              setSheet(() => status = v ?? 'Pending'),
+                        child: TextField(
+                          controller: hoursCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Planned *',
+                            suffixText: 'hrs',
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      await widget.settings.api.upsertWorkPlan(WorkPlanModel(
-                        id: existing?.id ??
-                            'WP-${DateTime.now().millisecondsSinceEpoch}',
-                        groupId: groupId,
-                        syllabusId: syllabusId,
-                        planDate: picked.toIso8601String().substring(0, 10),
-                        dayName: DateFormat('EEEE').format(picked),
-                        theoryAspect: theoryCtrl.text.trim(),
-                        practicalAspect: practicalCtrl.text.trim(),
-                        plannedHours: int.tryParse(hoursCtrl.text.trim()) ?? 2,
-                        status: status,
-                      ));
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _load();
-                    },
-                    child: const Text('Save Work Plan'),
+                ],
+              ),
+
+              ErpFormSectionCard(
+                title: 'Lesson Content (Theory & Practical)',
+                icon: Icons.menu_book_rounded,
+                tone: ErpTone.brand,
+                children: [
+                  TextField(
+                    controller: theoryCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Theoretical Aspect *',
+                      hintText:
+                          'Theoretical knowledge, safety rules & concepts...',
+                      prefixIcon: Icon(Icons.menu_book_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: practicalCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Practical Aspect *',
+                      hintText:
+                          'Hands-on tool handling & lab execution tasks...',
+                      prefixIcon: Icon(Icons.handyman_outlined),
+                    ),
                   ),
                 ],
               ),
-            ),
+
+              ErpFormSectionCard(
+                title: 'Plan Focus Checklist & Delivery Status',
+                icon: Icons.track_changes_rounded,
+                tone: ErpTone.success,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      'Theory Defined',
+                      'Practical Defined',
+                      'Time Allocated',
+                      'Tools Ready',
+                      'Safety Included',
+                    ]
+                        .map(
+                          (item) => FilterChip(
+                            selected: checklist.contains(item),
+                            label: Text(item,
+                                style: const TextStyle(fontSize: 11.5)),
+                            onSelected: (sel) => setSheet(() {
+                              if (sel) {
+                                checklist.add(item);
+                              } else {
+                                checklist.remove(item);
+                              }
+                            }),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: status,
+                    decoration:
+                        const InputDecoration(labelText: 'Delivery Status'),
+                    items: ['Pending', 'Completed', 'Rescheduled']
+                        .map(
+                            (st) => DropdownMenuItem(value: st, child: Text(st)))
+                        .toList(),
+                    onChanged: (v) => setSheet(() => status = v ?? 'Pending'),
+                  ),
+                ],
+              ),
+
+              const ErpTipBanner(
+                text:
+                    'Tip: Theory मा सिकाउने विषय र Practical मा गर्ने अभ्यास स्पष्ट र संक्षिप्त रूपमा लेख्नुहोस्।',
+              ),
+            ],
           );
         },
       ),
@@ -752,8 +908,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
     String? courseId = existing?.courseId ??
         _selectedCourseId ??
         (_courses.isNotEmpty ? _courses.first.id : null);
-    final existingUnits =
-        _syllabi.where((s) => s.courseId == courseId).length;
+    final existingUnits = _syllabi.where((s) => s.courseId == courseId).length;
     final unitCtrl =
         TextEditingController(text: '${existing?.unitNo ?? existingUnits + 1}');
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
@@ -771,133 +926,144 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 18,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                    existing == null
-                        ? 'Add CTEVT Syllabus Unit'
-                        : 'Edit Syllabus Unit',
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                if (_courses.isNotEmpty)
-                  DropdownButtonFormField<String?>(
-                    initialValue: _courses.any((c) => c.id == courseId)
-                        ? courseId
-                        : null,
-                    decoration: const InputDecoration(labelText: 'Course *'),
-                    items: _courses
-                        .map((c) => DropdownMenuItem<String?>(
-                              value: c.id,
-                              child: Text(c.title,
-                                  overflow: TextOverflow.ellipsis),
-                            ))
-                        .toList(),
-                    onChanged: (v) => setSheet(() => courseId = v),
+        builder: (ctx, setSheet) {
+          final crs = _courses.where((c) => c.id == courseId).firstOrNull;
+          return ErpFormSheetShell(
+            title: existing == null
+                ? 'Add CTEVT Syllabus Unit'
+                : 'Edit Syllabus Unit',
+            subtitle:
+                '${crs?.title ?? 'CTEVT Curriculum'} • Unit Weightage & Competencies',
+            icon: Icons.menu_book_rounded,
+            primaryLabel:
+                existing == null ? 'Save Syllabus Unit' : 'Update Unit',
+            onDelete: existing != null ? () => _deleteSyllabus(existing) : null,
+            onSave: () async {
+              if (titleCtrl.text.trim().isEmpty) return;
+              final th = int.tryParse(theoryCtrl.text.trim()) ?? 0;
+              final pr = int.tryParse(practicalCtrl.text.trim()) ?? 0;
+              await widget.settings.api.upsertSyllabus(SyllabusModel(
+                id: existing?.id ??
+                    'SYL-${DateTime.now().millisecondsSinceEpoch}',
+                courseId: courseId,
+                unitNo: int.tryParse(unitCtrl.text.trim()) ?? 1,
+                title: titleCtrl.text.trim(),
+                theoryHours: th,
+                practicalHours: pr,
+                totalHours: th + pr,
+                learningOutcome: outcomeCtrl.text.trim(),
+                toolsAndMaterials: toolsCtrl.text.trim(),
+                assessmentCriteria: assessCtrl.text.trim(),
+              ));
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            children: [
+              ErpFormSectionCard(
+                title: 'Course & Unit Identity',
+                icon: Icons.layers_rounded,
+                children: [
+                  if (_courses.isNotEmpty) ...[
+                    DropdownButtonFormField<String?>(
+                      initialValue: _courses.any((c) => c.id == courseId)
+                          ? courseId
+                          : null,
+                      decoration: const InputDecoration(labelText: 'Course *'),
+                      items: _courses
+                          .map((c) => DropdownMenuItem<String?>(
+                                value: c.id,
+                                child: Text(c.title,
+                                    overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setSheet(() => courseId = v),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 90,
+                        child: TextField(
+                          controller: unitCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: 'Unit #'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: titleCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Unit Title *'),
+                        ),
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 85,
-                      child: TextField(
-                        controller: unitCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Unit #'),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'CTEVT Hours Allocation (20% Theory / 80% Practical)',
+                icon: Icons.schedule_rounded,
+                tone: ErpTone.info,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: theoryCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText: 'Theory Hours', suffixText: 'hrs'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: titleCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'Unit Title *'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: practicalCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText: 'Practical Hours', suffixText: 'hrs'),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: theoryCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: 'Theory Hours'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: practicalCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration:
-                            const InputDecoration(labelText: 'Practical Hours'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: outcomeCtrl,
-                  maxLines: 3,
-                  decoration:
-                      const InputDecoration(labelText: 'Learning Outcomes'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: toolsCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                      labelText: 'Tools, Equipment & Materials'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: assessCtrl,
-                  maxLines: 2,
-                  decoration:
-                      const InputDecoration(labelText: 'Assessment Criteria'),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: () async {
-                    if (titleCtrl.text.trim().isEmpty) return;
-                    final th = int.tryParse(theoryCtrl.text.trim()) ?? 0;
-                    final pr = int.tryParse(practicalCtrl.text.trim()) ?? 0;
-                    await widget.settings.api.upsertSyllabus(SyllabusModel(
-                      id: existing?.id ??
-                          'SYL-${DateTime.now().millisecondsSinceEpoch}',
-                      courseId: courseId,
-                      unitNo: int.tryParse(unitCtrl.text.trim()) ?? 1,
-                      title: titleCtrl.text.trim(),
-                      theoryHours: th,
-                      practicalHours: pr,
-                      totalHours: th + pr,
-                      learningOutcome: outcomeCtrl.text.trim(),
-                      toolsAndMaterials: toolsCtrl.text.trim(),
-                      assessmentCriteria: assessCtrl.text.trim(),
-                    ));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _load();
-                  },
-                  child: const Text('Save Syllabus Unit'),
-                ),
-              ],
-            ),
-          ),
-        ),
+                    ],
+                  ),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Competency Outcomes, Tools & Assessment',
+                icon: Icons.verified_outlined,
+                tone: ErpTone.success,
+                children: [
+                  TextField(
+                    controller: outcomeCtrl,
+                    maxLines: 3,
+                    decoration:
+                        const InputDecoration(labelText: 'Learning Outcomes'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: toolsCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                        labelText: 'Tools, Equipment & Materials'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: assessCtrl,
+                    maxLines: 2,
+                    decoration:
+                        const InputDecoration(labelText: 'Assessment Criteria'),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -928,172 +1094,160 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
     WorkPlanModel wp,
     TrainingGroupModel? grp,
     SyllabusModel? syl,
+    String sessionCounter,
   ) {
     final bs = NepaliDateHelper.toBsShort(wp.planDate);
-    final sessionTitle = syl != null
+    final unitTitle = syl != null
         ? 'Unit ${syl.unitNo}: ${syl.title}'
         : (wp.practicalAspect?.isNotEmpty == true
             ? wp.practicalAspect!
-            : (wp.theoryAspect?.isNotEmpty == true
-                ? wp.theoryAspect!
-                : 'Training Work Plan Session'));
-    final done = wp.status == 'Completed';
+            : 'Daily Class Execution Plan');
 
-    showErpDetailSheet(
+    showErpAcademicDetailSheet(
       context,
-      title: sessionTitle,
-      code: grp?.groupCode ?? wp.id,
-      subtitle: '$bs BS (${wp.dayName})',
-      statusLabel: wp.status,
-      avatarText: syl != null ? 'U${syl.unitNo}' : '${wp.plannedHours}h',
-      chips: [
-        if (grp != null)
-          ErpDetailChip(
-            label: 'Batch: ${grp.groupCode} • Shift ${grp.shift}',
-            icon: Icons.groups_rounded,
-            tone: ErpTone.brand,
-          ),
-        ErpDetailChip(
-          label: '$bs BS (${wp.planDate})',
-          icon: Icons.event_rounded,
-          tone: ErpTone.info,
+      screenTitle: 'Work Plan – Detail',
+      screenSubtitle: 'Daily Class Execution Plan',
+      categoryPill: syl != null ? 'Unit ${syl.unitNo}' : 'Work Plan',
+      heroTitle: unitTitle,
+      heroBadges: [
+        ErpStatusBadge(label: wp.status),
+        ErpStatusBadge(
+          label: '${wp.plannedHours} Hours',
+          tone: ErpTone.purple,
+          icon: Icons.access_time_rounded,
         ),
-        ErpDetailChip(
-          label: '${wp.plannedHours} Planned Hours',
-          icon: Icons.schedule_rounded,
-          tone: ErpTone.teal,
+        ErpStatusBadge(
+          label: sessionCounter,
+          tone: ErpTone.info,
+          icon: Icons.layers_rounded,
         ),
       ],
-      fields: [
+      summaryFields: [
         ErpCardField(
-          label: 'Day of Week',
-          value: wp.dayName.isEmpty ? 'Training Day' : wp.dayName,
-          icon: Icons.today_rounded,
+          label: 'Planned Date',
+          value: '$bs BS (${wp.planDate} • ${wp.dayName})',
+          icon: Icons.calendar_today_rounded,
         ),
-        ErpCardField(
-          label: 'Planned Duration',
-          value: '${wp.plannedHours} Hours',
-          icon: Icons.timer_outlined,
+        if (grp != null)
+          ErpCardField(
+            label: 'Batch',
+            value: '${grp.groupCode} (Shift ${grp.shift})',
+            icon: Icons.groups_rounded,
+          ),
+      ],
+      steps: [
+        ErpAcademicStep(
+          stepBadge: 'Theory',
+          stepSubtitle: 'Conceptual Plan',
+          nepaliAndEnglishTitle: 'सैद्धान्तिक पक्ष (Theoretical Aspect)',
+          content: (wp.theoryAspect != null && wp.theoryAspect!.trim().isNotEmpty)
+              ? wp.theoryAspect!
+              : 'Fundamental concepts and safety procedures for $unitTitle.',
+          icon: Icons.menu_book_rounded,
+          tone: ErpTone.purple,
+          filterCategory: 'Theory & Practical',
+        ),
+        ErpAcademicStep(
+          stepBadge: 'Practical',
+          stepSubtitle: 'Hands-on Lab',
+          nepaliAndEnglishTitle: 'प्रयोगात्मक अभ्यास (Practical Aspect)',
+          content: (wp.practicalAspect != null &&
+                  wp.practicalAspect!.trim().isNotEmpty)
+              ? wp.practicalAspect!
+              : 'Guided workshop tool handling and supervised practical execution.',
+          icon: Icons.handyman_rounded,
+          tone: ErpTone.success,
+          filterCategory: 'Theory & Practical',
         ),
         if (syl != null)
-          ErpCardField(
-            label: 'Linked CTEVT Unit',
-            value: 'Unit ${syl.unitNo}: ${syl.title} (${syl.totalHours}h)',
-            icon: Icons.menu_book_rounded,
-            fullWidth: true,
-          ),
-      ],
-      sections: [
-        if (wp.theoryAspect != null && wp.theoryAspect!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Theory Aspect (सैद्धान्तिक शिक्षण योजना)',
-            content: wp.theoryAspect!,
-            icon: Icons.menu_book_outlined,
+          ErpAcademicStep(
+            stepBadge: 'Unit ${syl.unitNo}',
+            stepSubtitle: '${syl.totalHours}h Curriculum',
+            nepaliAndEnglishTitle: 'पाठ्यक्रम सिकाइ उपलब्धि (Unit Outcomes)',
+            content: (syl.learningOutcome != null &&
+                    syl.learningOutcome!.trim().isNotEmpty)
+                ? syl.learningOutcome!
+                : syl.title,
+            secondaryTitle: (syl.toolsAndMaterials != null &&
+                    syl.toolsAndMaterials!.trim().isNotEmpty)
+                ? 'Required Tools & Materials'
+                : null,
+            secondaryContent: syl.toolsAndMaterials,
+            icon: Icons.school_rounded,
             tone: ErpTone.info,
-          ),
-        if (wp.practicalAspect != null && wp.practicalAspect!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Practical Aspect (प्रयोगात्मक अभ्यास योजना)',
-            content: wp.practicalAspect!,
-            icon: Icons.precision_manufacturing_outlined,
-            tone: ErpTone.success,
-          ),
-        if (syl?.learningOutcome != null &&
-            syl!.learningOutcome!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Unit Learning Outcome (पाठ्यक्रम उद्देश्य)',
-            content: syl.learningOutcome!,
-            icon: Icons.verified_outlined,
-            tone: ErpTone.purple,
+            filterCategory: 'Syllabus Unit',
           ),
       ],
+      editButtonLabel: 'Edit Work Plan',
       onEdit: () => _openWorkPlanForm(wp),
-      onDelete: () => _deleteWorkPlan(wp, sessionTitle),
-      primaryActionLabel: done ? 'Mark Pending' : 'Mark Completed',
-      primaryActionIcon:
-          done ? Icons.replay_rounded : Icons.check_circle_outline_rounded,
-      onPrimaryAction: () => _togglePlanStatus(wp),
+      onDuplicate: () => _duplicateWorkPlan(wp),
+      onDelete: () => _deleteWorkPlan(wp, unitTitle),
     );
   }
 
   void _showSyllabusDetail(SyllabusModel s, CourseModel? course) {
     final total =
         s.totalHours > 0 ? s.totalHours : (s.theoryHours + s.practicalHours);
-    showErpDetailSheet(
+    showErpAcademicDetailSheet(
       context,
-      title: s.title,
-      code: 'UNIT-${s.unitNo}',
-      subtitle: course?.title ?? 'CTEVT Curriculum',
-      statusLabel: '$total Hours',
-      tone: ErpTone.brand,
-      avatarText: 'U${s.unitNo}',
-      chips: [
-        if (course != null)
-          ErpDetailChip(
-            label: course.title,
-            icon: Icons.school_rounded,
-            tone: ErpTone.brand,
-          ),
-        ErpDetailChip(
-          label: 'Theory: ${s.theoryHours}h',
-          icon: Icons.menu_book_rounded,
-          tone: ErpTone.info,
-        ),
-        ErpDetailChip(
-          label: 'Practical: ${s.practicalHours}h',
-          icon: Icons.build_circle_outlined,
-          tone: ErpTone.success,
-        ),
-      ],
-      fields: [
-        ErpCardField(
-          label: 'Unit Number',
-          value: 'Unit ${s.unitNo}',
-          icon: Icons.tag_rounded,
-        ),
-        ErpCardField(
-          label: 'Total Weightage',
-          value: '$total Hours',
+      screenTitle: 'CTEVT Syllabus – Detail',
+      screenSubtitle: course?.title ?? 'CTEVT Vocational Curriculum',
+      categoryPill: 'Unit ${s.unitNo}',
+      heroTitle: s.title,
+      heroBadges: [
+        ErpStatusBadge(
+          label: 'Total: $total hrs',
+          tone: ErpTone.purple,
           icon: Icons.timer_outlined,
         ),
-        ErpCardField(
-          label: 'Theory Hours',
-          value: '${s.theoryHours} Hours',
-          icon: Icons.chrome_reader_mode_outlined,
+        ErpStatusBadge(
+          label: 'Theory: ${s.theoryHours}h',
+          tone: ErpTone.info,
+          icon: Icons.menu_book_outlined,
         ),
-        ErpCardField(
-          label: 'Practical Hours',
-          value: '${s.practicalHours} Hours',
-          icon: Icons.precision_manufacturing_outlined,
+        ErpStatusBadge(
+          label: 'Practical: ${s.practicalHours}h',
+          tone: ErpTone.success,
+          icon: Icons.handyman_outlined,
         ),
       ],
-      sections: [
-        ErpDetailSection(
-          title: 'Learning Outcomes (सिकाइ उपलब्धिहरू)',
+      steps: [
+        ErpAcademicStep(
+          stepBadge: 'Step 1',
+          stepSubtitle: 'Competencies',
+          nepaliAndEnglishTitle: 'सिकाइ उपलब्धिहरू (Learning Outcomes)',
           content: (s.learningOutcome != null &&
                   s.learningOutcome!.trim().isNotEmpty)
               ? s.learningOutcome!
-              : 'Trainees will demonstrate theoretical understanding and practical competency in ${s.title}.',
-          icon: Icons.lightbulb_outline_rounded,
-          tone: ErpTone.brand,
+              : 'Trainees will achieve theoretical and practical mastery in ${s.title}.',
+          icon: Icons.track_changes_rounded,
+          tone: ErpTone.purple,
+          filterCategory: 'Outcomes',
         ),
         if (s.toolsAndMaterials != null &&
             s.toolsAndMaterials!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Tools, Equipment & Materials (आवश्यक औजार तथा सामग्री)',
+          ErpAcademicStep(
+            stepBadge: 'Step 2',
+            stepSubtitle: 'Lab Equipment',
+            nepaliAndEnglishTitle: 'औजार तथा सामग्री (Tools & Materials)',
             content: s.toolsAndMaterials!,
-            icon: Icons.handyman_outlined,
-            tone: ErpTone.teal,
+            icon: Icons.handyman_rounded,
+            tone: ErpTone.info,
+            filterCategory: 'Tools & Assessment',
           ),
         if (s.assessmentCriteria != null &&
             s.assessmentCriteria!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Assessment Criteria (मूल्याङ्कन मापदण्ड)',
+          ErpAcademicStep(
+            stepBadge: 'Step 3',
+            stepSubtitle: 'Verification',
+            nepaliAndEnglishTitle: 'मूल्याङ्कन मापदण्ड (Assessment Criteria)',
             content: s.assessmentCriteria!,
-            icon: Icons.fact_check_outlined,
-            tone: ErpTone.purple,
+            icon: Icons.fact_check_rounded,
+            tone: ErpTone.success,
+            filterCategory: 'Tools & Assessment',
           ),
       ],
+      editButtonLabel: 'Edit Unit',
       onEdit: () => _openSyllabusForm(s),
       onDelete: () => _deleteSyllabus(s),
     );
@@ -1140,7 +1294,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
-                  // TAB 1: WORK PLAN
+                  // TAB 1: WORK PLAN (Exact Reference #3 Ribbon Card!)
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openWorkPlanForm(),
@@ -1155,7 +1309,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                               label: 'Sessions',
                               value: '${visiblePlans.length}',
                               icon: Icons.event_note_rounded,
-                              tone: ErpTone.brand,
+                              tone: ErpTone.purple,
                             ),
                             ErpKpiItem(
                               label: 'Completed',
@@ -1215,86 +1369,81 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                                       final syl = _syllabi
                                           .where((s) => s.id == wp.syllabusId)
                                           .firstOrNull;
-                                      final done = wp.status == 'Completed';
                                       final bs = NepaliDateHelper.toBsShort(
                                           wp.planDate);
-                                      final title = wp.practicalAspect
-                                                  ?.isNotEmpty ==
-                                              true
-                                          ? wp.practicalAspect!
-                                          : (wp.theoryAspect?.isNotEmpty == true
-                                              ? wp.theoryAspect!
-                                              : (syl?.title ??
-                                                  'Training Session'));
 
-                                      return ErpEntityCard(
-                                        title: title,
-                                        code: grp?.groupCode ?? 'WP',
-                                        subtitle: '$bs BS • ${wp.dayName}',
+                                      final sameUnitList = wp.syllabusId == null
+                                          ? [wp]
+                                          : visiblePlans
+                                              .where((x) =>
+                                                  x.syllabusId == wp.syllabusId)
+                                              .toList();
+                                      final pos = sameUnitList.indexOf(wp) + 1;
+                                      final estTotal = syl != null &&
+                                              wp.plannedHours > 0
+                                          ? (syl.totalHours / wp.plannedHours)
+                                              .ceil()
+                                          : sameUnitList.length;
+                                      final sessionText =
+                                          '$pos / ${estTotal < pos ? pos : estTotal} Sessions';
+                                      final unitHeading = syl?.title ??
+                                          (wp.practicalAspect?.isNotEmpty ==
+                                                  true
+                                              ? wp.practicalAspect!
+                                              : 'Daily Training Execution');
+
+                                      return ErpWorkPlanCard(
+                                        dateTitle: '${wp.planDate} ($bs BS)',
+                                        daySubtitle: wp.dayName.isNotEmpty
+                                            ? '${wp.dayName}${grp != null ? ' • ${grp.groupCode}' : ''}'
+                                            : (grp?.groupCode ?? 'Class Day'),
+                                        hoursLabel: '${wp.plannedHours} hrs',
                                         statusLabel: wp.status,
-                                        avatarText: syl != null
-                                            ? 'U${syl.unitNo}'
-                                            : '${wp.plannedHours}h',
-                                        onTap: () =>
-                                            _showWorkPlanDetail(wp, grp, syl),
-                                        fields: [
-                                          ErpCardField(
-                                            label: 'Planned Date',
-                                            value: '$bs BS',
-                                            icon: Icons.calendar_today_rounded,
-                                          ),
-                                          ErpCardField(
-                                            label: 'Session Hours',
-                                            value: '${wp.plannedHours} Hours',
-                                            icon: Icons.schedule_rounded,
-                                          ),
-                                          if (syl != null)
-                                            ErpCardField(
-                                              label: 'Syllabus Unit',
-                                              value:
-                                                  'U${syl.unitNo}: ${syl.title}',
-                                              icon: Icons.menu_book_outlined,
-                                              fullWidth: true,
-                                            ),
+                                        statusOptions: const [
+                                          'Pending',
+                                          'Completed',
+                                          'Rescheduled'
                                         ],
-                                        previewLabel: (wp.theoryAspect !=
-                                                    null &&
-                                                wp.theoryAspect!.isNotEmpty)
-                                            ? 'Theory & Practical Scope'
-                                            : null,
-                                        previewText: [
-                                          if (wp.theoryAspect != null &&
-                                              wp.theoryAspect!.isNotEmpty)
-                                            'Theory: ${wp.theoryAspect}',
-                                          if (wp.practicalAspect != null &&
-                                              wp.practicalAspect!.isNotEmpty)
-                                            'Practical: ${wp.practicalAspect}',
-                                        ].join(' • '),
-                                        primaryActionLabel:
-                                            done ? 'Pending' : 'Complete',
-                                        primaryActionIcon: done
-                                            ? Icons.replay_rounded
-                                            : Icons.check_rounded,
-                                        primaryActionTone: done
-                                            ? ErpTone.neutral
-                                            : ErpTone.success,
-                                        onPrimaryAction: () =>
-                                            _togglePlanStatus(wp),
-                                        actions: [
-                                          ErpCardAction(
-                                            label: 'Edit Work Plan',
-                                            icon: Icons.edit_outlined,
-                                            tone: ErpTone.info,
-                                            onTap: () => _openWorkPlanForm(wp),
-                                          ),
-                                          ErpCardAction(
-                                            label: 'Delete Work Plan',
-                                            icon: Icons.delete_outline_rounded,
-                                            tone: ErpTone.danger,
-                                            onTap: () =>
-                                                _deleteWorkPlan(wp, title),
-                                          ),
-                                        ],
+                                        onStatusChanged: (st) =>
+                                            _updatePlanStatus(wp, st),
+                                        ribbonBadge: syl != null
+                                            ? 'Unit ${syl.unitNo}'
+                                            : 'Session',
+                                        unitTitle: unitHeading,
+                                        primaryStripLabel: 'Theory',
+                                        primaryStripIcon:
+                                            Icons.menu_book_rounded,
+                                        primaryStripText:
+                                            (wp.theoryAspect != null &&
+                                                    wp.theoryAspect!
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                ? wp.theoryAspect!
+                                                : 'Fundamental theory & safety briefing',
+                                        primaryStripTone: ErpTone.purple,
+                                        secondaryStripLabel: 'Practical',
+                                        secondaryStripIcon:
+                                            Icons.handyman_rounded,
+                                        secondaryStripText:
+                                            (wp.practicalAspect != null &&
+                                                    wp.practicalAspect!
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                ? wp.practicalAspect!
+                                                : 'Hands-on practical skill execution',
+                                        secondaryStripTone: ErpTone.success,
+                                        footerPillText: sessionText,
+                                        footerMetricLabel: 'Unit Hours',
+                                        footerMetricValue: syl != null
+                                            ? '${syl.totalHours} hrs'
+                                            : '${wp.plannedHours} hrs',
+                                        onView: () => _showWorkPlanDetail(
+                                            wp, grp, syl, sessionText),
+                                        onDuplicate: () =>
+                                            _duplicateWorkPlan(wp),
+                                        onEdit: () => _openWorkPlanForm(wp),
+                                        onDelete: () =>
+                                            _deleteWorkPlan(wp, unitHeading),
                                       );
                                     },
                                   ),
@@ -1304,7 +1453,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                     ),
                   ),
 
-                  // TAB 2: CTEVT SYLLABUS
+                  // TAB 2: CTEVT SYLLABUS (Ribbon Unit Card!)
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openSyllabusForm(),
@@ -1319,7 +1468,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                               label: 'Units',
                               value: '${visibleSyllabi.length}',
                               icon: Icons.view_module_rounded,
-                              tone: ErpTone.brand,
+                              tone: ErpTone.purple,
                             ),
                             ErpKpiItem(
                               label: 'Theory',
@@ -1380,71 +1529,53 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
                                       final tot = s.totalHours > 0
                                           ? s.totalHours
                                           : (s.theoryHours + s.practicalHours);
-                                      final pracRatio = tot > 0
-                                          ? (s.practicalHours / tot)
-                                          : 0.8;
+                                      final pracPct = tot > 0
+                                          ? ((s.practicalHours / tot) * 100)
+                                              .round()
+                                          : 80;
 
-                                      return ErpEntityCard(
-                                        title: s.title,
-                                        code: 'UNIT-${s.unitNo}',
-                                        subtitle: crs?.title,
-                                        statusLabel: '${tot}h Total',
-                                        tone: ErpTone.brand,
-                                        avatarText: 'U${s.unitNo}',
-                                        onTap: () =>
+                                      return ErpWorkPlanCard(
+                                        dateTitle:
+                                            crs?.title ?? 'CTEVT Curriculum',
+                                        daySubtitle:
+                                            'Theory ${s.theoryHours}h + Practical ${s.practicalHours}h',
+                                        hoursLabel: '$tot hrs',
+                                        statusLabel: '$pracPct% Practical',
+                                        statusTone: ErpTone.success,
+                                        ribbonBadge: 'Unit ${s.unitNo}',
+                                        unitTitle: s.title,
+                                        primaryStripLabel: 'Outcomes',
+                                        primaryStripIcon:
+                                            Icons.track_changes_rounded,
+                                        primaryStripText:
+                                            (s.learningOutcome != null &&
+                                                    s.learningOutcome!
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                ? s.learningOutcome!
+                                                : 'Mastery of ${s.title}',
+                                        primaryStripTone: ErpTone.purple,
+                                        secondaryStripLabel: 'Tools',
+                                        secondaryStripIcon:
+                                            Icons.handyman_rounded,
+                                        secondaryStripText:
+                                            (s.toolsAndMaterials != null &&
+                                                    s.toolsAndMaterials!
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                ? s.toolsAndMaterials!
+                                                : (s.assessmentCriteria ??
+                                                    'Standard CTEVT Lab Equipment'),
+                                        secondaryStripTone: ErpTone.teal,
+                                        footerPillText:
+                                            'Theory: ${s.theoryHours}h',
+                                        footerMetricLabel: 'Practical',
+                                        footerMetricValue:
+                                            '${s.practicalHours} hrs',
+                                        onView: () =>
                                             _showSyllabusDetail(s, crs),
-                                        fields: [
-                                          ErpCardField(
-                                            label: 'Theory Hours',
-                                            value: '${s.theoryHours} Hours',
-                                            icon: Icons.menu_book_outlined,
-                                          ),
-                                          ErpCardField(
-                                            label: 'Practical Hours',
-                                            value: '${s.practicalHours} Hours',
-                                            icon: Icons
-                                                .precision_manufacturing_outlined,
-                                          ),
-                                          if (s.toolsAndMaterials != null &&
-                                              s.toolsAndMaterials!
-                                                  .trim()
-                                                  .isNotEmpty)
-                                            ErpCardField(
-                                              label: 'Tools & Materials',
-                                              value: s.toolsAndMaterials!,
-                                              icon: Icons.handyman_outlined,
-                                              fullWidth: true,
-                                            ),
-                                        ],
-                                        progress: ErpCardProgress(
-                                          label: 'Practical Weightage (80/20 CTEVT)',
-                                          trailingText:
-                                              '${(pracRatio * 100).round()}% Practical',
-                                          fraction: pracRatio,
-                                          tone: ErpTone.success,
-                                        ),
-                                        previewLabel: (s.learningOutcome !=
-                                                    null &&
-                                                s.learningOutcome!
-                                                    .trim()
-                                                    .isNotEmpty)
-                                            ? 'Learning Outcomes'
-                                            : null,
-                                        previewText: s.learningOutcome,
-                                        actions: [
-                                          ErpCardAction(
-                                            label: 'Edit Unit',
-                                            icon: Icons.edit_outlined,
-                                            tone: ErpTone.info,
-                                            onTap: () => _openSyllabusForm(s),
-                                          ),
-                                          ErpCardAction(
-                                            label: 'Delete Unit',
-                                            icon: Icons.delete_outline_rounded,
-                                            tone: ErpTone.danger,
-                                            onTap: () => _deleteSyllabus(s),
-                                          ),
-                                        ],
+                                        onEdit: () => _openSyllabusForm(s),
+                                        onDelete: () => _deleteSyllabus(s),
                                       );
                                     },
                                   ),
@@ -1460,7 +1591,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
   }
 }
 
-// 3. COMPETENCY EVALUATIONS MATRIX (2-Tier Card + Full 360° Sheet + Batch Filter)
+// 3. COMPETENCY EVALUATIONS MATRIX (Reference #2 Academic Card + Step Detail)
 class CompetencyEvaluationScreen extends StatefulWidget {
   final AppSettings settings;
   const CompetencyEvaluationScreen({super.key, required this.settings});
@@ -1537,6 +1668,8 @@ class _CompetencyEvaluationScreenState
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) {
           final batchStudents = groupId == null
@@ -1551,26 +1684,39 @@ class _CompetencyEvaluationScreenState
           final validSylId =
               courseSyllabi.any((s) => s.id == syllabusId) ? syllabusId : null;
 
-          return Padding(
-            padding: EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 18,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          return ErpFormSheetShell(
+            title: existing == null
+                ? 'Record Competency Evaluation'
+                : 'Edit Evaluation',
+            subtitle:
+                '${grp?.groupCode ?? 'CTEVT Batch'} • Unit Competency Matrix',
+            icon: Icons.assessment_rounded,
+            primaryLabel: 'Save Evaluation',
+            onSave: () async {
+              if (studentId == null || syllabusId == null) return;
+              await widget.settings.api.upsertEvaluation(
+                EvaluationModel(
+                  id: existing?.id ??
+                      'EVL-${DateTime.now().millisecondsSinceEpoch}',
+                  groupId: groupId,
+                  studentId: studentId,
+                  syllabusId: syllabusId,
+                  mastered: mastered,
+                  areasToImprove: improveCtrl.text.trim(),
+                  trainerPlan: planCtrl.text.trim(),
+                  evaluatorName: widget.settings.session?.name ?? 'Trainer',
+                  evaluatedAt: DateTime.now().toIso8601String().substring(0, 10),
+                ),
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            children: [
+              ErpFormSectionCard(
+                title: 'Batch, Trainee & Unit',
+                icon: Icons.layers_rounded,
                 children: [
-                  Text(
-                      existing == null
-                          ? 'Record Competency Evaluation'
-                          : 'Edit Evaluation',
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  if (_groups.isNotEmpty)
+                  if (_groups.isNotEmpty) ...[
                     DropdownButtonFormField<String?>(
                       initialValue: _groups.any((g) => g.id == groupId)
                           ? groupId
@@ -1590,7 +1736,8 @@ class _CompetencyEvaluationScreenState
                         syllabusId = null;
                       }),
                     ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
+                  ],
                   DropdownButtonFormField<String?>(
                     initialValue: validStuId,
                     decoration: const InputDecoration(labelText: 'Trainee *'),
@@ -1616,10 +1763,17 @@ class _CompetencyEvaluationScreenState
                         .toList(),
                     onChanged: (v) => setSheet(() => syllabusId = v),
                   ),
-                  const SizedBox(height: 8),
+                ],
+              ),
+              ErpFormSectionCard(
+                title: 'Competency Outcome & Action Plan',
+                icon: Icons.verified_outlined,
+                tone: ErpTone.success,
+                children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Competency Mastered (Pass)'),
+                    title: const Text('Competency Mastered (Pass)',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                     value: mastered,
                     onChanged: (v) => setSheet(() => mastered = v),
                   ),
@@ -1636,34 +1790,9 @@ class _CompetencyEvaluationScreenState
                     decoration:
                         const InputDecoration(labelText: 'Trainer Action Plan'),
                   ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      if (studentId == null || syllabusId == null) return;
-                      await widget.settings.api.upsertEvaluation(
-                        EvaluationModel(
-                          id: existing?.id ??
-                              'EVL-${DateTime.now().millisecondsSinceEpoch}',
-                          groupId: groupId,
-                          studentId: studentId,
-                          syllabusId: syllabusId,
-                          mastered: mastered,
-                          areasToImprove: improveCtrl.text.trim(),
-                          trainerPlan: planCtrl.text.trim(),
-                          evaluatorName:
-                              widget.settings.session?.name ?? 'Trainer',
-                          evaluatedAt:
-                              DateTime.now().toIso8601String().substring(0, 10),
-                        ),
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      _load();
-                    },
-                    child: const Text('Save Evaluation'),
-                  ),
                 ],
               ),
-            ),
+            ],
           );
         },
       ),
@@ -1677,65 +1806,60 @@ class _CompetencyEvaluationScreenState
     TrainingGroupModel? grp,
   ) {
     final bs = NepaliDateHelper.toBsShort(e.evaluatedAt);
-    showErpDetailSheet(
+    showErpAcademicDetailSheet(
       context,
-      title: st?.name ?? 'Trainee Competency',
-      code: st?.tgid ?? e.id,
-      subtitle: grp != null ? 'Batch ${grp.groupCode}' : null,
-      statusLabel: e.mastered ? 'Competent' : 'Needs Practice (NYC)',
-      tone: e.mastered ? ErpTone.success : ErpTone.warning,
-      chips: [
-        if (sy != null)
-          ErpDetailChip(
-            label: 'Unit ${sy.unitNo}: ${sy.title}',
-            icon: Icons.menu_book_rounded,
-            tone: ErpTone.brand,
-          ),
-        ErpDetailChip(
-          label: 'Evaluated: $bs BS',
-          icon: Icons.calendar_today_rounded,
+      screenTitle: 'Competency Evaluation – Detail',
+      screenSubtitle: '${st?.name ?? 'Trainee'} (${st?.tgid ?? ''})',
+      categoryPill: sy != null ? 'Unit ${sy.unitNo}' : 'Assessment',
+      heroTitle: sy != null
+          ? 'Unit ${sy.unitNo}: ${sy.title}'
+          : 'CTEVT Practical Competency Assessment',
+      heroBadges: [
+        ErpStatusBadge(
+          label: e.mastered ? 'Competent ✓' : 'Needs Practice (NYC)',
+          tone: e.mastered ? ErpTone.success : ErpTone.warning,
+        ),
+        ErpStatusBadge(
+          label: '$bs BS',
           tone: ErpTone.info,
+          icon: Icons.calendar_today_rounded,
         ),
       ],
-      fields: [
+      summaryFields: [
         ErpCardField(
-          label: 'Trainee ID',
-          value: st?.tgid ?? '—',
-          icon: Icons.badge_outlined,
+          label: 'Trainee',
+          value: '${st?.name ?? 'Trainee'} (${st?.tgid ?? '—'})',
+          icon: Icons.person_outline_rounded,
         ),
         ErpCardField(
           label: 'Evaluator',
-          value: e.evaluatorName ?? 'Certified Trainer',
-          icon: Icons.person_outline_rounded,
+          value: e.evaluatorName ?? 'Trainer',
+          icon: Icons.verified_user_outlined,
         ),
-        if (sy != null)
-          ErpCardField(
-            label: 'Assessed Unit',
-            value: 'U${sy.unitNo}: ${sy.title} (${sy.totalHours}h)',
-            icon: Icons.assignment_turned_in_outlined,
-            fullWidth: true,
-          ),
       ],
-      sections: [
+      steps: [
         if (e.areasToImprove != null && e.areasToImprove!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Areas to Improve (सुधार गर्नुपर्ने पक्षहरू)',
+          ErpAcademicStep(
+            stepBadge: 'Observation',
+            stepSubtitle: 'Skill Gaps',
+            nepaliAndEnglishTitle: 'सुधार गर्नुपर्ने पक्ष (Areas to Improve)',
             content: e.areasToImprove!,
             icon: Icons.trending_up_rounded,
             tone: ErpTone.warning,
           ),
-        if (e.trainerPlan != null && e.trainerPlan!.trim().isNotEmpty)
-          ErpDetailSection(
-            title: 'Trainer Action Plan (प्रशिक्षक कार्ययोजना)',
-            content: e.trainerPlan!,
-            icon: Icons.psychology_outlined,
-            tone: ErpTone.brand,
-          ),
+        ErpAcademicStep(
+          stepBadge: 'Action Plan',
+          stepSubtitle: 'Coaching',
+          nepaliAndEnglishTitle: 'प्रशिक्षक कार्ययोजना (Trainer Action Plan)',
+          content: (e.trainerPlan != null && e.trainerPlan!.trim().isNotEmpty)
+              ? e.trainerPlan!
+              : 'Continue guided practical sessions.',
+          icon: Icons.psychology_rounded,
+          tone: ErpTone.purple,
+        ),
       ],
+      editButtonLabel: 'Edit Evaluation',
       onEdit: () => _openEvalForm(e),
-      primaryActionLabel: e.mastered ? 'Mark NYC' : 'Mark Competent',
-      primaryActionIcon: Icons.swap_horiz_rounded,
-      onPrimaryAction: () => _toggleCompetency(e),
     );
   }
 
@@ -1832,62 +1956,51 @@ class _CompetencyEvaluationScreenState
                             final grp = _groups
                                 .where((g) => g.id == e.groupId)
                                 .firstOrNull;
+                            final bs =
+                                NepaliDateHelper.toBsShort(e.evaluatedAt);
 
-                            return ErpEntityCard(
-                              title: st?.name ?? 'Trainee',
-                              code: st?.tgid,
-                              subtitle: grp?.groupCode,
-                              statusLabel: e.mastered
-                                  ? 'Competent'
+                            return ErpLessonPlanCard(
+                              headerTitle: st?.name ?? 'Trainee Assessment',
+                              headerSubtitle:
+                                  '${st?.tgid ?? 'Trainee'} • CTEVT Unit Evaluation',
+                              headerIcon: Icons.assessment_rounded,
+                              badgeLabel: e.mastered
+                                  ? 'Competent ✓'
                                   : 'Needs Practice',
-                              tone: e.mastered
+                              badgeTone: e.mastered
                                   ? ErpTone.success
                                   : ErpTone.warning,
-                              onTap: () => _showEvalDetail(e, st, sy, grp),
-                              fields: [
-                                ErpCardField(
-                                  label: 'Syllabus Unit',
-                                  value: sy != null
-                                      ? 'U${sy.unitNo}: ${sy.title}'
-                                      : 'Unit Assessment',
-                                  icon: Icons.menu_book_outlined,
-                                  fullWidth: true,
-                                ),
-                                ErpCardField(
-                                  label: 'Evaluated On',
-                                  value:
-                                      '${NepaliDateHelper.toBsShort(e.evaluatedAt)} BS',
-                                  icon: Icons.event_outlined,
-                                ),
-                                ErpCardField(
-                                  label: 'Evaluator',
-                                  value: e.evaluatorName ?? 'Trainer',
-                                  icon: Icons.person_outline_rounded,
-                                ),
-                              ],
-                              previewLabel: 'Trainer Action Plan',
-                              previewText: (e.trainerPlan != null &&
-                                      e.trainerPlan!.trim().isNotEmpty)
-                                  ? e.trainerPlan
-                                  : e.areasToImprove,
-                              primaryActionLabel: e.mastered
-                                  ? 'Mark NYC'
-                                  : 'Mark Competent',
-                              primaryActionIcon: e.mastered
-                                  ? Icons.replay_rounded
-                                  : Icons.verified_rounded,
-                              primaryActionTone: e.mastered
-                                  ? ErpTone.warning
-                                  : ErpTone.success,
-                              onPrimaryAction: () => _toggleCompetency(e),
-                              actions: [
-                                ErpCardAction(
-                                  label: 'Edit Evaluation',
-                                  icon: Icons.edit_outlined,
-                                  tone: ErpTone.info,
-                                  onTap: () => _openEvalForm(e),
-                                ),
-                              ],
+                              objectiveText: sy != null
+                                  ? 'Unit ${sy.unitNo}: ${sy.title}'
+                                  : 'Practical Skill Mastery Assessment',
+                              primaryTag: grp?.groupCode ?? 'Batch',
+                              secondaryTag: sy != null
+                                  ? '${sy.totalHours}h Unit'
+                                  : 'CTEVT Matrix',
+                              metaLeft: 'Evaluated: $bs BS',
+                              metaMiddle: e.evaluatorName ?? 'Trainer',
+                              metaRightPill:
+                                  grp != null ? 'Shift ${grp.shift}' : null,
+                              box1Label: 'Status (Tap Toggle)',
+                              box1Value:
+                                  e.mastered ? 'Mastered' : 'Needs Practice',
+                              box1Icon: Icons.verified_outlined,
+                              box1Tone: e.mastered
+                                  ? ErpTone.success
+                                  : ErpTone.warning,
+                              box2Label: 'Evaluator',
+                              box2Value: e.evaluatorName ?? 'Certified Trainer',
+                              box2Icon: Icons.person_outline_rounded,
+                              box2Tone: ErpTone.info,
+                              row1Title: 'Areas to Improve',
+                              row1Subtitle: e.areasToImprove,
+                              row1Icon: Icons.trending_up_rounded,
+                              row2Title: 'Trainer Action Plan',
+                              row2Subtitle: e.trainerPlan,
+                              row2Icon: Icons.psychology_outlined,
+                              onView: () => _showEvalDetail(e, st, sy, grp),
+                              onEdit: () => _openEvalForm(e),
+                              onDuplicate: () => _toggleCompetency(e),
                             );
                           },
                         ),
@@ -1961,15 +2074,16 @@ class _LiveBiometricMonitorScreenState
                         final bs = NepaliDateHelper.toBsShort(b.date);
                         return ErpEntityCard(
                           title: b.userName,
-                          code: 'ID #${b.biometricId}',
+                          code: '#${b.biometricId}',
                           subtitle: b.userType,
                           statusLabel: b.time,
                           tone: ErpTone.success,
                           avatarIcon: Icons.fingerprint_rounded,
+                          avatarBadge: '#${b.biometricId}',
                           fields: [
                             ErpCardField(
                               label: 'Punch Date',
-                              value: '$bs BS (${b.date})',
+                              value: '$bs BS',
                               icon: Icons.calendar_today_rounded,
                             ),
                             ErpCardField(

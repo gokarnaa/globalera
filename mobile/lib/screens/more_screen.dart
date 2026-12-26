@@ -729,6 +729,24 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
     );
   }
 
+  Future<void> _updateBatchStatus(
+      TrainingGroupModel g, String nextStatus) async {
+    await widget.settings.api.upsertGroup(TrainingGroupModel(
+      id: g.id,
+      groupCode: g.groupCode,
+      courseId: g.courseId,
+      trainerId: g.trainerId,
+      shift: g.shift,
+      startTime: g.startTime,
+      endTime: g.endTime,
+      startDate: g.startDate,
+      expectedEndDate: g.expectedEndDate,
+      maxCapacity: g.maxCapacity,
+      status: nextStatus,
+    ));
+    _load();
+  }
+
   Future<void> _deleteBatch(TrainingGroupModel g) async {
     final ok = await ErpConfirmDialog.confirmDelete(
       context,
@@ -817,7 +835,17 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
                                 title: cr?.title ?? g.groupCode,
                                 code: g.groupCode,
                                 subtitle: 'Shift ${g.shift}',
+                                topPillLabel: '$enrolled / $cap Seats',
+                                topPillIcon: Icons.groups_rounded,
                                 statusLabel: g.status,
+                                statusOptions: const [
+                                  'Upcoming',
+                                  'Running',
+                                  'OJT Phase',
+                                  'Completed'
+                                ],
+                                onStatusChanged: (st) =>
+                                    _updateBatchStatus(g, st),
                                 avatarText: 'S-${g.shift}',
                                 onTap: () => showErpDetailSheet(
                                   context,
@@ -1504,6 +1532,12 @@ class _TrainersPageState extends State<_TrainersPage> {
                       subtitle: t.specialization ?? 'Vocational Instructor',
                       statusLabel: t.status,
                       tone: ErpTone.purple,
+                      commActions: [
+                        ErpCommAction.call(() => QuickActions.call(t.phone)),
+                        ErpCommAction.sms(() => QuickActions.sms(t.phone)),
+                        ErpCommAction.whatsApp(
+                            () => QuickActions.whatsApp(t.phone)),
+                      ],
                       onTap: () => showErpDetailSheet(
                         context,
                         title: t.name,

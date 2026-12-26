@@ -298,6 +298,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           code: l.priority.toUpperCase(),
                           subtitle: l.source,
                           statusLabel: l.status,
+                          commActions: [
+                            ErpCommAction.call(
+                                () => QuickActions.call(l.phone)),
+                            ErpCommAction.sms(() => QuickActions.sms(l.phone)),
+                            ErpCommAction.whatsApp(
+                                () => QuickActions.whatsApp(l.phone)),
+                          ],
                           onTap: () => showErpDetailSheet(
                             context,
                             title: l.name,

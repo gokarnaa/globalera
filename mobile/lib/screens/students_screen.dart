@@ -260,6 +260,31 @@ class _StudentsScreenState extends State<StudentsScreen> {
     );
   }
 
+  Future<void> _updateStudentStatus(
+      StudentModel s, String nextStatus) async {
+    await widget.settings.api.upsertStudent(StudentModel(
+      id: s.id,
+      organizationId: s.organizationId,
+      groupId: s.groupId,
+      tgid: s.tgid,
+      name: s.name,
+      phone: s.phone,
+      email: s.email,
+      biometricId: s.biometricId,
+      gender: s.gender,
+      dateOfBirth: s.dateOfBirth,
+      currentAddress: s.currentAddress,
+      fatherName: s.fatherName,
+      guardianContact: s.guardianContact,
+      feeAmount: s.feeAmount,
+      feePaid: s.feePaid,
+      admissionDate: s.admissionDate,
+      photoUrl: s.photoUrl,
+      status: nextStatus,
+    ));
+    _load();
+  }
+
   Future<void> _deleteStudent(StudentModel student) async {
     final ok = await ErpConfirmDialog.confirmDelete(
       context,
@@ -486,33 +511,81 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                 return ErpEntityCard(
                                   title: s.name,
                                   code: s.tgid,
-                                  subtitle: _groupLabel(s.groupId),
+                                  subtitle: s.tgid,
+                                  avatarBadge: (s.biometricId != null &&
+                                          s.biometricId!.isNotEmpty)
+                                      ? '#${s.biometricId}'
+                                      : '#${i + 1}',
+                                  topPillLabel: s.feeDue > 0
+                                      ? 'Due: ${nf.format(s.feeDue)}'
+                                      : 'Fee Cleared ✓',
+                                  topPillIcon: s.feeDue > 0
+                                      ? Icons.payments_outlined
+                                      : Icons.verified_rounded,
+                                  primaryActionTone: s.feeDue > 0
+                                      ? ErpTone.warning
+                                      : ErpTone.success,
+                                  tags: [
+                                    ErpCardTag(
+                                      label: _groupLabel(s.groupId),
+                                      icon: Icons.groups_rounded,
+                                      tone: ErpTone.success,
+                                    ),
+                                    ErpCardTag(
+                                      label: s.phone,
+                                      icon: Icons.call_rounded,
+                                      tone: ErpTone.purple,
+                                      onTap: () => QuickActions.call(s.phone),
+                                    ),
+                                  ],
+                                  commActions: [
+                                    ErpCommAction.call(
+                                        () => QuickActions.call(s.phone)),
+                                    ErpCommAction.sms(
+                                        () => QuickActions.sms(s.phone)),
+                                    ErpCommAction.whatsApp(
+                                        () => QuickActions.whatsApp(s.phone)),
+                                  ],
                                   statusLabel: s.status,
+                                  statusOptions: const [
+                                    'Active',
+                                    'OJT',
+                                    'Completed',
+                                    'Placed',
+                                    'Dropout'
+                                  ],
+                                  onStatusChanged: (st) =>
+                                      _updateStudentStatus(s, st),
                                   onTap: () => _showStudentDetail(s),
                                   fields: [
                                     ErpCardField(
-                                      label: 'Mobile',
-                                      value: s.phone,
-                                      icon: Icons.phone_outlined,
+                                      label: 'Training Batch',
+                                      value: _groupLabel(s.groupId),
+                                      icon: Icons.school_rounded,
                                     ),
                                     ErpCardField(
-                                      label: 'Admission',
+                                      label: 'Admitted (BS)',
                                       value: '$bs BS',
-                                      icon: Icons.event_outlined,
+                                      icon: Icons.event_available_rounded,
                                     ),
                                     ErpCardField(
-                                      label: 'Fee Paid',
+                                      label: 'TGID',
+                                      value: s.tgid,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Total Fee',
+                                      value: 'NPR ${nf.format(s.feeAmount)}',
+                                    ),
+                                    ErpCardField(
+                                      label: 'Paid',
                                       value: 'NPR ${nf.format(s.feePaid)}',
-                                      icon: Icons.check_circle_outline_rounded,
                                       valueColor: const Color(0xFF059669),
                                     ),
                                     ErpCardField(
-                                      label: 'Balance Due',
+                                      label: 'Balance',
                                       value: s.feeDue > 0
                                           ? 'NPR ${nf.format(s.feeDue)}'
                                           : 'Cleared ✓',
-                                      icon:
-                                          Icons.account_balance_wallet_outlined,
                                       valueColor: s.feeDue > 0
                                           ? const Color(0xFFE11D48)
                                           : const Color(0xFF059669),
@@ -530,19 +603,6 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                         )
                                       : null,
                                   actions: [
-                                    ErpCardAction(
-                                      label: 'Call Trainee',
-                                      icon: Icons.call_rounded,
-                                      tone: ErpTone.success,
-                                      onTap: () => QuickActions.call(s.phone),
-                                    ),
-                                    ErpCardAction(
-                                      label: 'WhatsApp Trainee',
-                                      icon: Icons.chat_rounded,
-                                      tone: ErpTone.teal,
-                                      onTap: () =>
-                                          QuickActions.whatsApp(s.phone),
-                                    ),
                                     ErpCardAction(
                                       label: 'Edit Trainee',
                                       icon: Icons.edit_outlined,

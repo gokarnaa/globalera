@@ -399,6 +399,29 @@ class _LeadsScreenState extends State<LeadsScreen> {
     _load();
   }
 
+  Future<void> _updateLeadStatus(LeadModel lead, String nextStatus) async {
+    if (nextStatus == 'Admitted' && lead.status != 'Admitted') {
+      await _convertLeadToStudent(lead);
+      return;
+    }
+    await widget.settings.api.upsertLead(LeadModel(
+      id: lead.id,
+      organizationId: lead.organizationId,
+      courseId: lead.courseId,
+      name: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      address: lead.address,
+      source: lead.source,
+      status: nextStatus,
+      priority: lead.priority,
+      counselor: lead.counselor,
+      followUpDate: lead.followUpDate,
+      notes: lead.notes,
+    ));
+    _load();
+  }
+
   Future<void> _deleteLead(LeadModel lead) async {
     final confirm = await ErpConfirmDialog.confirmDelete(
       context,
@@ -611,28 +634,69 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                 return ErpEntityCard(
                                   title: l.name,
                                   code: l.priority.toUpperCase(),
-                                  subtitle: l.source,
+                                  subtitle: course?.title ?? 'Vocational Inquiry',
+                                  avatarBadge: '#${i + 1}',
+                                  topPillLabel: l.status != 'Admitted'
+                                      ? '+ Enroll'
+                                      : 'Admitted ✓',
+                                  topPillIcon: Icons.how_to_reg_rounded,
+                                  onTopPillTap: l.status != 'Admitted'
+                                      ? () => _convertLeadToStudent(l)
+                                      : null,
+                                  tags: [
+                                    ErpCardTag(
+                                      label: l.source,
+                                      icon: Icons.home_work_outlined,
+                                      tone: ErpTone.success,
+                                    ),
+                                    ErpCardTag(
+                                      label: l.phone,
+                                      icon: Icons.call_rounded,
+                                      tone: ErpTone.purple,
+                                      onTap: () => QuickActions.call(l.phone),
+                                    ),
+                                  ],
+                                  commActions: [
+                                    ErpCommAction.call(
+                                        () => QuickActions.call(l.phone)),
+                                    ErpCommAction.sms(
+                                        () => QuickActions.sms(l.phone)),
+                                    ErpCommAction.whatsApp(
+                                        () => QuickActions.whatsApp(l.phone)),
+                                  ],
                                   statusLabel: l.status,
+                                  statusOptions: const [
+                                    'New',
+                                    'Contacted',
+                                    'Visiting',
+                                    'Admitted',
+                                    'Dropped'
+                                  ],
+                                  onStatusChanged: (st) =>
+                                      _updateLeadStatus(l, st),
                                   onTap: () => _showLeadDetail(l, course),
                                   fields: [
                                     ErpCardField(
-                                      label: 'Mobile',
-                                      value: l.phone,
-                                      icon: Icons.phone_outlined,
+                                      label: 'Location',
+                                      value: (l.address != null &&
+                                              l.address!.trim().isNotEmpty)
+                                          ? l.address!
+                                          : 'Kathmandu',
+                                      icon: Icons.place_rounded,
                                     ),
                                     ErpCardField(
                                       label: 'Course Interest',
                                       value: course?.title ?? 'General Inquiry',
-                                      icon: Icons.school_outlined,
+                                      icon: Icons.school_rounded,
                                     ),
-                                    if (l.address != null &&
-                                        l.address!.trim().isNotEmpty)
-                                      ErpCardField(
-                                        label: 'Address',
-                                        value: l.address!,
-                                        icon: Icons.place_outlined,
-                                        fullWidth: true,
-                                      ),
+                                    ErpCardField(
+                                      label: 'Priority',
+                                      value: l.priority,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Source',
+                                      value: l.source,
+                                    ),
                                   ],
                                   previewLabel: (l.notes != null &&
                                           l.notes!.trim().isNotEmpty)
@@ -641,25 +705,12 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                   previewText: l.notes,
                                   primaryActionLabel:
                                       l.status != 'Admitted' ? 'Enroll' : null,
-                                  primaryActionIcon: Icons.how_to_reg_rounded,
+                                  primaryActionIcon: Icons.arrow_forward_rounded,
                                   primaryActionTone: ErpTone.success,
                                   onPrimaryAction: l.status != 'Admitted'
                                       ? () => _convertLeadToStudent(l)
                                       : null,
                                   actions: [
-                                    ErpCardAction(
-                                      label: 'Call Lead',
-                                      icon: Icons.call_rounded,
-                                      tone: ErpTone.success,
-                                      onTap: () => QuickActions.call(l.phone),
-                                    ),
-                                    ErpCardAction(
-                                      label: 'WhatsApp Lead',
-                                      icon: Icons.chat_rounded,
-                                      tone: ErpTone.teal,
-                                      onTap: () =>
-                                          QuickActions.whatsApp(l.phone),
-                                    ),
                                     ErpCardAction(
                                       label: 'Edit Lead',
                                       icon: Icons.edit_outlined,

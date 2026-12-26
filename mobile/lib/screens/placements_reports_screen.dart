@@ -258,6 +258,32 @@ class _EmployersScreenState extends State<EmployersScreen> {
                             return ErpEntityCard(
                               title: e.name,
                               subtitle: e.industry ?? 'Industry Host',
+                              topPillLabel:
+                                  e.mouSigned ? 'MoU Signed ✓' : 'Partner',
+                              topPillIcon: Icons.verified_outlined,
+                              primaryActionTone: e.mouSigned
+                                  ? ErpTone.success
+                                  : ErpTone.info,
+                              tags: [
+                                ErpCardTag(
+                                  label: e.location ?? 'Kathmandu',
+                                  icon: Icons.place_outlined,
+                                  tone: ErpTone.success,
+                                ),
+                                ErpCardTag(
+                                  label: e.phone,
+                                  icon: Icons.call_rounded,
+                                  tone: ErpTone.purple,
+                                ),
+                              ],
+                              commActions: [
+                                ErpCommAction.call(
+                                    () => QuickActions.call(e.phone)),
+                                ErpCommAction.sms(
+                                    () => QuickActions.sms(e.phone)),
+                                ErpCommAction.whatsApp(
+                                    () => QuickActions.whatsApp(e.phone)),
+                              ],
                               statusLabel:
                                   e.mouSigned ? 'MoU Signed' : 'Active Partner',
                               tone: e.mouSigned
@@ -278,18 +304,6 @@ class _EmployersScreenState extends State<EmployersScreen> {
                                 ),
                               ],
                               actions: [
-                                ErpCardAction(
-                                  label: 'Call Employer',
-                                  icon: Icons.call_rounded,
-                                  tone: ErpTone.success,
-                                  onTap: () => QuickActions.call(e.phone),
-                                ),
-                                ErpCardAction(
-                                  label: 'WhatsApp Employer',
-                                  icon: Icons.chat_rounded,
-                                  tone: ErpTone.teal,
-                                  onTap: () => QuickActions.whatsApp(e.phone),
-                                ),
                                 ErpCardAction(
                                   label: 'Edit Employer',
                                   icon: Icons.edit_outlined,
@@ -721,6 +735,38 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
     );
   }
 
+  Future<void> _updateOjtStatus(OjtRecordModel o, String nextStatus) async {
+    await widget.settings.api.upsertOjt(OjtRecordModel(
+      id: o.id,
+      studentId: o.studentId,
+      employerId: o.employerId,
+      startDate: o.startDate,
+      endDate: o.endDate,
+      relatedPerson: o.relatedPerson,
+      contactNumber: o.contactNumber,
+      status: nextStatus,
+      remarks: o.remarks,
+    ));
+    _load();
+  }
+
+  Future<void> _updatePlacementStatus(
+      PlacementModel p, String nextStatus) async {
+    await widget.settings.api.upsertPlacement(PlacementModel(
+      id: p.id,
+      studentId: p.studentId,
+      employerId: p.employerId,
+      targetJob: p.targetJob,
+      preferredLocation: p.preferredLocation,
+      actualSalary: p.actualSalary,
+      employmentType: p.employmentType,
+      status: nextStatus,
+      retention3MonthVerified: p.retention3MonthVerified,
+      retention6MonthVerified: p.retention6MonthVerified,
+    ));
+    _load();
+  }
+
   Future<void> _deleteOjt(OjtRecordModel o, String label) async {
     final ok = await ErpConfirmDialog.confirmDelete(
       context,
@@ -984,27 +1030,50 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                                         title: st?.name ?? 'Trainee',
                                         code: st?.tgid,
                                         subtitle: emp?.name ?? 'Host Industry',
+                                        topPillLabel: '$startBs BS',
+                                        topPillIcon: Icons.date_range_rounded,
+                                        commActions: supPhone.isNotEmpty
+                                            ? [
+                                                ErpCommAction.call(() =>
+                                                    QuickActions.call(
+                                                        supPhone)),
+                                                ErpCommAction.sms(() =>
+                                                    QuickActions.sms(supPhone)),
+                                                ErpCommAction.whatsApp(() =>
+                                                    QuickActions.whatsApp(
+                                                        supPhone)),
+                                              ]
+                                            : const [],
                                         statusLabel: o.status,
+                                        statusOptions: const [
+                                          'Ongoing',
+                                          'Completed',
+                                          'Dropped'
+                                        ],
+                                        onStatusChanged: (stName) =>
+                                            _updateOjtStatus(o, stName),
                                         onTap: () =>
                                             _showOjtDetail(o, st, emp),
                                         fields: [
                                           ErpCardField(
                                             label: 'Host Employer',
                                             value: emp?.name ?? 'Industry Host',
-                                            icon: Icons.business_outlined,
+                                            icon: Icons.business_rounded,
                                           ),
                                           ErpCardField(
                                             label: 'Supervisor',
                                             value: o.relatedPerson ??
                                                 emp?.contactPerson ??
                                                 'Supervisor',
-                                            icon: Icons.person_outline_rounded,
+                                            icon: Icons.person_rounded,
                                           ),
                                           ErpCardField(
-                                            label: 'OJT Period (BS)',
-                                            value: '$startBs → $endBs BS',
-                                            icon: Icons.date_range_outlined,
-                                            fullWidth: true,
+                                            label: 'Start (BS)',
+                                            value: '$startBs BS',
+                                          ),
+                                          ErpCardField(
+                                            label: 'End (BS)',
+                                            value: '$endBs BS',
                                           ),
                                         ],
                                         previewLabel: (o.remarks != null &&
@@ -1013,14 +1082,6 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                                             : null,
                                         previewText: o.remarks,
                                         actions: [
-                                          if (supPhone.isNotEmpty)
-                                            ErpCardAction(
-                                              label: 'Call Supervisor',
-                                              icon: Icons.call_rounded,
-                                              tone: ErpTone.success,
-                                              onTap: () =>
-                                                  QuickActions.call(supPhone),
-                                            ),
                                           ErpCardAction(
                                             label: 'Edit OJT',
                                             icon: Icons.edit_outlined,
@@ -1104,33 +1165,57 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                                         title: st?.name ?? 'Graduate',
                                         code: st?.tgid,
                                         subtitle: p.targetJob,
+                                        topPillLabel:
+                                            'NPR ${nf.format(p.actualSalary)}',
+                                        topPillIcon: Icons.payments_rounded,
+                                        primaryActionTone: ErpTone.success,
+                                        commActions:
+                                            (st != null && st.phone.isNotEmpty)
+                                                ? [
+                                                    ErpCommAction.call(() =>
+                                                        QuickActions.call(
+                                                            st.phone)),
+                                                    ErpCommAction.sms(() =>
+                                                        QuickActions.sms(
+                                                            st.phone)),
+                                                    ErpCommAction.whatsApp(() =>
+                                                        QuickActions.whatsApp(
+                                                            st.phone)),
+                                                  ]
+                                                : const [],
                                         statusLabel: p.status,
+                                        statusOptions: const [
+                                          'Planned',
+                                          'Interviewing',
+                                          'Placed',
+                                          'Self-Employed'
+                                        ],
+                                        onStatusChanged: (stName) =>
+                                            _updatePlacementStatus(p, stName),
                                         onTap: () =>
                                             _showPlacementDetail(p, st, emp),
                                         fields: [
                                           ErpCardField(
                                             label: 'Employer',
                                             value: emp?.name ?? p.employmentType,
-                                            icon: Icons.business_outlined,
-                                          ),
-                                          ErpCardField(
-                                            label: 'Monthly Salary',
-                                            value:
-                                                'NPR ${nf.format(p.actualSalary)}',
-                                            icon: Icons.payments_outlined,
-                                            valueColor: const Color(0xFF059669),
+                                            icon: Icons.business_rounded,
                                           ),
                                           ErpCardField(
                                             label: 'Location',
                                             value: p.preferredLocation ??
                                                 emp?.location ??
                                                 'Kathmandu',
-                                            icon: Icons.place_outlined,
+                                            icon: Icons.place_rounded,
+                                          ),
+                                          ErpCardField(
+                                            label: 'Monthly Salary',
+                                            value:
+                                                'NPR ${nf.format(p.actualSalary)}',
+                                            valueColor: const Color(0xFF059669),
                                           ),
                                           ErpCardField(
                                             label: 'Type',
                                             value: p.employmentType,
-                                            icon: Icons.work_outline_rounded,
                                           ),
                                         ],
                                         highlight: (p.retention3MonthVerified ||
@@ -1147,14 +1232,6 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                                               )
                                             : null,
                                         actions: [
-                                          if (st != null && st.phone.isNotEmpty)
-                                            ErpCardAction(
-                                              label: 'Call Graduate',
-                                              icon: Icons.call_rounded,
-                                              tone: ErpTone.success,
-                                              onTap: () =>
-                                                  QuickActions.call(st.phone),
-                                            ),
                                           ErpCardAction(
                                             label: 'Edit Placement',
                                             icon: Icons.edit_outlined,

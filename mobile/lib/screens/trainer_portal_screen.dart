@@ -231,6 +231,12 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                         code: s.tgid,
                         subtitle: grp?.groupCode,
                         statusLabel: s.status,
+                        commActions: [
+                          ErpCommAction.call(() => QuickActions.call(s.phone)),
+                          ErpCommAction.sms(() => QuickActions.sms(s.phone)),
+                          ErpCommAction.whatsApp(
+                              () => QuickActions.whatsApp(s.phone)),
+                        ],
                         onTap: () => showErpDetailSheet(
                           context,
                           title: s.name,
