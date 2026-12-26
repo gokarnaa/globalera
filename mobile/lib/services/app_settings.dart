@@ -41,8 +41,9 @@ class AppSettings extends ChangeNotifier {
   String get privacyPin => _privacyPin;
   UserSession? get session => _session;
   bool get isLoggedIn => _session != null;
+  // Compulsory 4-digit PIN lock whenever logged in; Biometric is optional
   bool get shouldShowLockOnLaunch =>
-      _session != null && (_biometricEnabled || (_pinLockEnabled && _privacyPin.length == 4));
+      _session != null && _privacyPin.length == 4;
 
   SupabaseApi get api => SupabaseApi(
         baseUrl: _supabaseUrl,

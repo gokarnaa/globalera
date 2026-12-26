@@ -164,9 +164,19 @@ export default async function handler(req, res) {
       return res.status(404).json({ ok: false, error: 'No active account found for this phone number.' });
     }
 
+    const pinExp = Date.now() + 10 * 60 * 1000;
+    const pinSig = crypto
+      .createHmac('sha256', OTP_SECRET)
+      .update(`PINSETUP|${phone10}|${pinExp}`)
+      .digest('hex');
+    const pinSetupToken = Buffer.from(
+      JSON.stringify({ phone: phone10, exp: pinExp, sig: pinSig })
+    ).toString('base64url');
+
     return res.status(200).json({
       ok: true,
       phone: phone10,
+      pinSetupToken,
       accounts
     });
   } catch (err) {

@@ -930,7 +930,7 @@ class _WorkPlanSyllabusScreenState extends State<WorkPlanSyllabusScreen> {
   }
 }
 
-// 3. COMPETENCY EVALUATIONS MATRIX
+// 3. COMPETENCY EVALUATIONS MATRIX (Web-Exact: Batch/Student Filter + Full Add/Edit/Delete)
 class CompetencyEvaluationScreen extends StatefulWidget {
   final AppSettings settings;
   const CompetencyEvaluationScreen({super.key, required this.settings});
@@ -943,9 +943,11 @@ class CompetencyEvaluationScreen extends StatefulWidget {
 class _CompetencyEvaluationScreenState
     extends State<CompetencyEvaluationScreen> {
   bool _loading = true;
+  List<TrainingGroupModel> _groups = [];
   List<EvaluationModel> _evals = [];
   List<StudentModel> _students = [];
   List<SyllabusModel> _syllabi = [];
+  String? _selectedGroupId;
 
   @override
   void initState() {
@@ -956,21 +958,175 @@ class _CompetencyEvaluationScreenState
   Future<void> _load() async {
     setState(() => _loading = true);
     final res = await Future.wait([
+      widget.settings.api.fetchGroups(),
       widget.settings.api.fetchEvaluations(),
       widget.settings.api.fetchStudents(),
       widget.settings.api.fetchSyllabi(),
     ]);
     if (!mounted) return;
+    final groups = res[0] as List<TrainingGroupModel>;
     setState(() {
-      _evals = res[0] as List<EvaluationModel>;
-      _students = res[1] as List<StudentModel>;
-      _syllabi = res[2] as List<SyllabusModel>;
+      _groups = groups;
+      _selectedGroupId ??= groups.isNotEmpty ? groups.first.id : null;
+      _evals = res[1] as List<EvaluationModel>;
+      _students = res[2] as List<StudentModel>;
+      _syllabi = res[3] as List<SyllabusModel>;
       _loading = false;
     });
   }
 
+  Future<void> _openEvalForm([EvaluationModel? existing]) async {
+    String? groupId = existing?.groupId ??
+        _selectedGroupId ??
+        (_groups.isNotEmpty ? _groups.first.id : null);
+    String? studentId = existing?.studentId;
+    String? syllabusId = existing?.syllabusId;
+    bool mastered = existing?.mastered ?? true;
+    final improveCtrl =
+        TextEditingController(text: existing?.areasToImprove ?? '');
+    final planCtrl = TextEditingController(
+      text: existing?.trainerPlan ??
+          'Provide supervised practice on operational precision.',
+    );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final batchStudents = groupId == null
+              ? _students
+              : _students.where((s) => s.groupId == groupId).toList();
+          final grp = _groups.where((g) => g.id == groupId).firstOrNull;
+          final courseSyllabi = grp?.courseId == null
+              ? _syllabi
+              : _syllabi.where((s) => s.courseId == grp!.courseId).toList();
+          final validStuId =
+              batchStudents.any((s) => s.id == studentId) ? studentId : null;
+          final validSylId =
+              courseSyllabi.any((s) => s.id == syllabusId) ? syllabusId : null;
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 18,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                      existing == null
+                          ? 'Record Competency Evaluation'
+                          : 'Edit Evaluation',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (_groups.isNotEmpty)
+                    DropdownButtonFormField<String?>(
+                      initialValue: groupId,
+                      decoration:
+                          const InputDecoration(labelText: 'Training Batch *'),
+                      items: _groups
+                          .map((g) => DropdownMenuItem<String?>(
+                                value: g.id,
+                                child: Text('${g.groupCode} (Shift ${g.shift})'),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setSheet(() {
+                        groupId = v;
+                        studentId = null;
+                        syllabusId = null;
+                      }),
+                    ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    initialValue: validStuId,
+                    decoration: const InputDecoration(labelText: 'Trainee *'),
+                    items: batchStudents
+                        .map((s) => DropdownMenuItem<String?>(
+                              value: s.id,
+                              child: Text('${s.name} (${s.tgid})'),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setSheet(() => studentId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    initialValue: validSylId,
+                    decoration:
+                        const InputDecoration(labelText: 'Syllabus Unit *'),
+                    items: courseSyllabi
+                        .map((s) => DropdownMenuItem<String?>(
+                              value: s.id,
+                              child: Text('U${s.unitNo}: ${s.title}',
+                                  overflow: TextOverflow.ellipsis),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setSheet(() => syllabusId = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Competency Mastered (Pass)'),
+                    value: mastered,
+                    onChanged: (v) => setSheet(() => mastered = v),
+                  ),
+                  TextField(
+                    controller: improveCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Areas to Improve'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: planCtrl,
+                    maxLines: 2,
+                    decoration:
+                        const InputDecoration(labelText: 'Trainer Action Plan'),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    onPressed: () async {
+                      if (studentId == null || syllabusId == null) return;
+                      await widget.settings.api.upsertEvaluation(
+                        EvaluationModel(
+                          id: existing?.id ??
+                              'EVL-${DateTime.now().millisecondsSinceEpoch}',
+                          groupId: groupId,
+                          studentId: studentId,
+                          syllabusId: syllabusId,
+                          mastered: mastered,
+                          areasToImprove: improveCtrl.text.trim(),
+                          trainerPlan: planCtrl.text.trim(),
+                          evaluatorName:
+                              widget.settings.session?.name ?? 'Trainer',
+                          evaluatedAt:
+                              DateTime.now().toIso8601String().substring(0, 10),
+                        ),
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      _load();
+                    },
+                    child: const Text('Save Evaluation'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final visible = _selectedGroupId == null
+        ? _evals
+        : _evals.where((e) => e.groupId == _selectedGroupId).toList();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Competency Evaluations'),
@@ -978,51 +1134,107 @@ class _CompetencyEvaluationScreenState
           IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _evals.isEmpty
-              ? const Center(child: Text('No competency evaluations yet.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _evals.length,
-                  itemBuilder: (_, i) {
-                    final e = _evals[i];
-                    final st = _students
-                        .where((s) => s.id == e.studentId)
-                        .firstOrNull;
-                    final sy = _syllabi
-                        .where((s) => s.id == e.syllabusId)
-                        .firstOrNull;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: SwitchListTile(
-                        value: e.mastered,
-                        onChanged: (v) async {
-                          await widget.settings.api.upsertEvaluation(
-                            EvaluationModel(
-                              id: e.id,
-                              groupId: e.groupId,
-                              studentId: e.studentId,
-                              syllabusId: e.syllabusId,
-                              mastered: v,
-                              areasToImprove: e.areasToImprove,
-                              evaluatorName: widget.settings.session?.name ??
-                                  e.evaluatorName,
-                              evaluatedAt: DateTime.now()
-                                  .toIso8601String()
-                                  .substring(0, 10),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openEvalForm(),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Evaluate'),
+      ),
+      body: Column(
+        children: [
+          if (_groups.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: DropdownButtonFormField<String?>(
+                initialValue: _selectedGroupId,
+                decoration:
+                    const InputDecoration(labelText: 'Filter by Batch'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                      value: null, child: Text('All Batches')),
+                  ..._groups.map((g) => DropdownMenuItem<String?>(
+                        value: g.id,
+                        child: Text('${g.groupCode} (Shift ${g.shift})'),
+                      )),
+                ],
+                onChanged: (v) => setState(() => _selectedGroupId = v),
+              ),
+            ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : visible.isEmpty
+                    ? const Center(
+                        child: Text('No competency evaluations yet.'))
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 90),
+                        itemCount: visible.length,
+                        itemBuilder: (_, i) {
+                          final e = visible[i];
+                          final st = _students
+                              .where((s) => s.id == e.studentId)
+                              .firstOrNull;
+                          final sy = _syllabi
+                              .where((s) => s.id == e.syllabusId)
+                              .firstOrNull;
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(st?.name ?? 'Trainee',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800)),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      '${sy?.title ?? 'Unit'} • ${e.mastered ? 'Competent' : 'Needs Practice'}'),
+                                  if (e.trainerPlan != null &&
+                                      e.trainerPlan!.isNotEmpty)
+                                    Text('Plan: ${e.trainerPlan}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Switch(
+                                    value: e.mastered,
+                                    onChanged: (v) async {
+                                      await widget.settings.api
+                                          .upsertEvaluation(
+                                        EvaluationModel(
+                                          id: e.id,
+                                          groupId: e.groupId,
+                                          studentId: e.studentId,
+                                          syllabusId: e.syllabusId,
+                                          mastered: v,
+                                          areasToImprove: e.areasToImprove,
+                                          trainerPlan: e.trainerPlan,
+                                          evaluatorName:
+                                              widget.settings.session?.name ??
+                                                  e.evaluatorName,
+                                          evaluatedAt: DateTime.now()
+                                              .toIso8601String()
+                                              .substring(0, 10),
+                                        ),
+                                      );
+                                      _load();
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_rounded,
+                                        size: 20),
+                                    onPressed: () => _openEvalForm(e),
+                                  ),
+                                ],
+                              ),
                             ),
                           );
-                          _load();
                         },
-                        title: Text(st?.name ?? 'Trainee',
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                            '${sy?.title ?? 'Unit'} • ${e.mastered ? 'Competent' : 'In Progress'}'),
                       ),
-                    );
-                  },
-                ),
+          ),
+        ],
+      ),
     );
   }
 }

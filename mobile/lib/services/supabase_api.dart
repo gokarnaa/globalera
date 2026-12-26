@@ -331,6 +331,7 @@ class SupabaseApi {
 
   Future<void> upsertEvaluation(EvaluationModel e) =>
       _upsertRow('evaluations', e.toJson());
+  Future<void> deleteEvaluation(String id) => _deleteRow('evaluations', id);
 
   Future<List<BiometricLogModel>> fetchBiometricLogs() async {
     final rows =
@@ -365,6 +366,7 @@ class SupabaseApi {
   }
 
   Future<void> upsertOjt(OjtRecordModel o) => _upsertRow('ojts', o.toJson());
+  Future<void> deleteOjt(String id) => _deleteRow('ojts', id);
 
   Future<List<PlacementModel>> fetchPlacements() async {
     final rows =
@@ -374,6 +376,7 @@ class SupabaseApi {
 
   Future<void> upsertPlacement(PlacementModel p) =>
       _upsertRow('placements', p.toJson());
+  Future<void> deletePlacement(String id) => _deleteRow('placements', id);
 
   Future<List<AuditLogModel>> fetchAuditLogs() async {
     final rows =

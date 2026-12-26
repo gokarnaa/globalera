@@ -820,6 +820,7 @@ class EvaluationModel {
   final String? syllabusId;
   final bool mastered;
   final String? areasToImprove;
+  final String? trainerPlan;
   final String? evaluatorName;
   final String evaluatedAt;
 
@@ -830,6 +831,7 @@ class EvaluationModel {
     this.syllabusId,
     this.mastered = false,
     this.areasToImprove,
+    this.trainerPlan,
     this.evaluatorName,
     required this.evaluatedAt,
   });
@@ -841,6 +843,7 @@ class EvaluationModel {
         syllabusId: j['syllabus_id']?.toString(),
         mastered: j['mastered'] == true,
         areasToImprove: j['areas_to_improve']?.toString(),
+        trainerPlan: j['trainer_plan']?.toString(),
         evaluatorName: j['evaluator_name']?.toString(),
         evaluatedAt: (j['evaluated_at'] ?? '').toString(),
       );
@@ -855,6 +858,8 @@ class EvaluationModel {
         'mastered': mastered,
         if (areasToImprove != null && areasToImprove!.isNotEmpty)
           'areas_to_improve': areasToImprove,
+        if (trainerPlan != null && trainerPlan!.isNotEmpty)
+          'trainer_plan': trainerPlan,
         if (evaluatorName != null && evaluatorName!.isNotEmpty)
           'evaluator_name': evaluatorName,
         'evaluated_at': evaluatedAt,
@@ -951,6 +956,7 @@ class OjtRecordModel {
   final String? relatedPerson;
   final String? contactNumber;
   final String status;
+  final String? remarks;
 
   const OjtRecordModel({
     required this.id,
@@ -961,6 +967,7 @@ class OjtRecordModel {
     this.relatedPerson,
     this.contactNumber,
     this.status = 'Ongoing',
+    this.remarks,
   });
 
   factory OjtRecordModel.fromJson(Map<String, dynamic> j) => OjtRecordModel(
@@ -972,6 +979,7 @@ class OjtRecordModel {
         relatedPerson: j['related_person']?.toString(),
         contactNumber: j['contact_number']?.toString(),
         status: (j['status'] ?? 'Ongoing').toString(),
+        remarks: j['remarks']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -987,6 +995,7 @@ class OjtRecordModel {
         if (contactNumber != null && contactNumber!.isNotEmpty)
           'contact_number': contactNumber,
         'status': status,
+        if (remarks != null && remarks!.isNotEmpty) 'remarks': remarks,
       };
 }
 
@@ -999,6 +1008,8 @@ class PlacementModel {
   final double actualSalary;
   final String employmentType;
   final String status;
+  final bool retention3MonthVerified;
+  final bool retention6MonthVerified;
 
   const PlacementModel({
     required this.id,
@@ -1008,7 +1019,9 @@ class PlacementModel {
     this.preferredLocation,
     this.actualSalary = 0,
     this.employmentType = 'Full-Time Employee',
-    this.status = 'Placed',
+    this.status = 'Planned',
+    this.retention3MonthVerified = false,
+    this.retention6MonthVerified = false,
   });
 
   factory PlacementModel.fromJson(Map<String, dynamic> j) => PlacementModel(
@@ -1020,6 +1033,8 @@ class PlacementModel {
         actualSalary: _toDouble(j['actual_salary']),
         employmentType: (j['employment_type'] ?? 'Full-Time Employee').toString(),
         status: (j['status'] ?? 'Planned').toString(),
+        retention3MonthVerified: j['retention_3_month_verified'] == true,
+        retention6MonthVerified: j['retention_6_month_verified'] == true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1034,6 +1049,8 @@ class PlacementModel {
         'actual_salary': actualSalary,
         'employment_type': employmentType,
         'status': status,
+        'retention_3_month_verified': retention3MonthVerified,
+        'retention_6_month_verified': retention6MonthVerified,
       };
 }
 

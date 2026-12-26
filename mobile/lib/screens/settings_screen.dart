@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/app_settings.dart';
+import '../services/auth_service.dart';
 import '../services/ota_service.dart';
 import '../widgets/ota_update_dialog.dart';
 
@@ -161,7 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 22),
 
-          // 2. Security
+          // 2. Security (Compulsory 4-Digit DB PIN + Optional Biometric)
           Text('App Lock & Biometrics',
               style: Theme.of(context)
                   .textTheme
@@ -172,15 +173,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.pin_rounded, color: Color(0xFF059669)),
+                    title: Text('4-Digit PIN Lock (Compulsory)',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                        'Saved in Cloud Database — works across logins without SMS'),
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Fingerprint / Biometric Lock'),
-                    subtitle: const Text('Require Fingerprint or 4-digit PIN on open'),
+                    title: const Text('Fingerprint / Biometric (Optional)'),
+                    subtitle: const Text(
+                        'Allow quick fingerprint unlock alongside PIN'),
                     value: widget.settings.biometricEnabled,
                     onChanged: (v) => widget.settings.updateSecurity(
                       biometricEnabled: v,
-                      privacyPin: _pinCtrl.text.trim(),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -193,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           keyboardType: TextInputType.number,
                           obscureText: true,
                           decoration: const InputDecoration(
-                            labelText: '4-Digit Privacy PIN',
+                            labelText: 'New 4-Digit PIN',
                             counterText: '',
                           ),
                         ),
@@ -201,19 +211,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(width: 10),
                       FilledButton(
                         onPressed: () async {
-                          final p = _pinCtrl.text.trim();
-                          if (p.length != 4) return;
-                          await widget.settings.updateSecurity(
-                            biometricEnabled: widget.settings.biometricEnabled,
-                            privacyPin: p,
-                          );
-                          if (context.mounted) {
+                          final newPin = _pinCtrl.text.trim();
+                          if (newPin.length != 4 || newPin == '1234') {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Privacy PIN saved!')),
+                              const SnackBar(
+                                  content: Text(
+                                      'Enter a 4-digit PIN other than 1234.')),
                             );
+                            return;
+                          }
+                          final session = widget.settings.session;
+                          try {
+                            if (session != null) {
+                              await AuthService.savePinToDatabase(
+                                apiBaseUrl: widget.settings.otaApiBase,
+                                phone: session.phone,
+                                newPin: newPin,
+                                currentPin: widget.settings.privacyPin,
+                              );
+                            }
+                            await widget.settings.updateSecurity(
+                              biometricEnabled:
+                                  widget.settings.biometricEnabled,
+                              privacyPin: newPin,
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'PIN updated in Cloud Database!')),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Update failed: $e')),
+                              );
+                            }
                           }
                         },
-                        child: const Text('Save PIN'),
+                        child: const Text('Update PIN'),
                       ),
                     ],
                   ),

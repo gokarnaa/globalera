@@ -22,19 +22,23 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _phoneCtrl = TextEditingController();
   final _otpCtrl = TextEditingController();
+  final _existingPinCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _confirmPinCtrl = TextEditingController();
   final LocalAuthentication _localAuth = LocalAuthentication();
 
-  // 0 = Phone, 1 = OTP, 2 = Profile Picker (if >1), 3 = Set PIN & Biometric
+  // 0 = Phone, 1 = OTP Verify, 2 = Profile Picker, 3 = Create DB PIN & Optional Bio, 4 = Enter Saved DB PIN
   int _step = 0;
   bool _busy = false;
   String? _error;
   String _verifiedPhone = '';
   String _challengeToken = '';
+  String _pinSetupToken = '';
+  String _verifiedExistingPin = '';
+  bool _fromPinLogin = false;
   List<UserSession> _matchedAccounts = [];
   UserSession? _chosenAccount;
-  bool _enableBiometric = true;
+  bool _enableBiometric = false;
   bool _biometricAvailable = false;
   int _resendCooldown = 0;
   Timer? _timer;
@@ -52,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() {
           _biometricAvailable = supported && canCheck;
-          _enableBiometric = _biometricAvailable;
+          _enableBiometric = false; // Optional by default
         });
       }
     } catch (_) {}
@@ -63,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _timer?.cancel();
     _phoneCtrl.dispose();
     _otpCtrl.dispose();
+    _existingPinCtrl.dispose();
     _pinCtrl.dispose();
     _confirmPinCtrl.dispose();
     super.dispose();
@@ -85,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  Future<void> _sendOtp() async {
+  Future<void> _continueWithPhone() async {
     final phone = _phoneCtrl.text.trim();
     if (phone.replaceAll(RegExp(r'[^0-9]'), '').length < 10) {
       setState(() => _error = 'Please enter a valid 10-digit mobile number.');
@@ -96,18 +101,92 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final res = await AuthService.sendOtp(
+      final check = await AuthService.checkPhone(
         apiBaseUrl: widget.settings.otaApiBase,
         phone: phone,
+      );
+      if (!mounted) return;
+      _verifiedPhone = check.phone;
+      if (check.hasCustomPin) {
+        // Returning user: PIN already saved in DB -> zero SMS needed!
+        setState(() {
+          _step = 4;
+          _busy = false;
+        });
+      } else {
+        // First-time user: send SMS OTP
+        await _sendOtpForVerifiedPhone();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _sendOtpForVerifiedPhone() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final res = await AuthService.sendOtp(
+        apiBaseUrl: widget.settings.otaApiBase,
+        phone: _verifiedPhone.isNotEmpty ? _verifiedPhone : _phoneCtrl.text.trim(),
       );
       if (!mounted) return;
       _startCooldown();
       setState(() {
         _verifiedPhone = res.phone;
         _challengeToken = res.challengeToken;
+        _fromPinLogin = false;
         _step = 1;
         _busy = false;
       });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _loginWithSavedPin() async {
+    final pin = _existingPinCtrl.text.trim();
+    if (pin.length != 4) {
+      setState(() => _error = 'Please enter your 4-digit PIN.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final accounts = await AuthService.loginWithPin(
+        apiBaseUrl: widget.settings.otaApiBase,
+        phone: _verifiedPhone,
+        pin: pin,
+      );
+      if (!mounted) return;
+      _verifiedExistingPin = pin;
+      _fromPinLogin = true;
+      if (accounts.length == 1) {
+        await widget.settings.completeFirstTimeLogin(
+          session: accounts.first,
+          pin: pin,
+          enableBiometric: widget.settings.biometricEnabled,
+        );
+        if (mounted) widget.onLoginComplete();
+      } else {
+        setState(() {
+          _matchedAccounts = accounts;
+          _step = 2;
+          _busy = false;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -128,23 +207,25 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final accounts = await AuthService.verifyOtp(
+      final result = await AuthService.verifyOtp(
         apiBaseUrl: widget.settings.otaApiBase,
         phone: _verifiedPhone,
         otp: otp,
         challengeToken: _challengeToken,
       );
       if (!mounted) return;
-      if (accounts.length == 1) {
+      _pinSetupToken = result.pinSetupToken;
+      _fromPinLogin = false;
+      if (result.accounts.length == 1) {
         setState(() {
-          _matchedAccounts = accounts;
-          _chosenAccount = accounts.first;
+          _matchedAccounts = result.accounts;
+          _chosenAccount = result.accounts.first;
           _step = 3;
           _busy = false;
         });
       } else {
         setState(() {
-          _matchedAccounts = accounts;
+          _matchedAccounts = result.accounts;
           _step = 2;
           _busy = false;
         });
@@ -158,11 +239,16 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _finishSetup() async {
+  Future<void> _finishFirstTimeSetup() async {
     final pin = _pinCtrl.text.trim();
     final confirm = _confirmPinCtrl.text.trim();
     if (pin.length != 4) {
-      setState(() => _error = 'Please set a 4-digit Privacy PIN.');
+      setState(() => _error = 'Please create a 4-digit PIN (compulsory).');
+      return;
+    }
+    if (pin == '1234') {
+      setState(
+          () => _error = 'Please choose a personal 4-digit PIN other than 1234.');
       return;
     }
     if (pin != confirm) {
@@ -175,13 +261,28 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    await widget.settings.completeFirstTimeLogin(
-      session: _chosenAccount!,
-      pin: pin,
-      enableBiometric: _biometricAvailable && _enableBiometric,
-    );
-    if (!mounted) return;
-    widget.onLoginComplete();
+    try {
+      // Save PIN permanently to Supabase Database so Logout never requires SMS again!
+      await AuthService.savePinToDatabase(
+        apiBaseUrl: widget.settings.otaApiBase,
+        phone: _verifiedPhone,
+        newPin: pin,
+        pinSetupToken: _pinSetupToken,
+      );
+      await widget.settings.completeFirstTimeLogin(
+        session: _chosenAccount!,
+        pin: pin,
+        enableBiometric: _biometricAvailable && _enableBiometric,
+      );
+      if (!mounted) return;
+      widget.onLoginComplete();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _busy = false;
+      });
+    }
   }
 
   Color _roleColor(String role) {
@@ -216,7 +317,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 72,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [cs.primary, cs.primary.withValues(alpha: 0.78)],
+                          colors: [
+                            cs.primary,
+                            cs.primary.withValues(alpha: 0.78)
+                          ],
                         ),
                         borderRadius: BorderRadius.circular(20),
                       ),
@@ -260,7 +364,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
 
                   // STEP 0: PHONE INPUT
-                  if (_step == 0) ...[
+                  if (_step == 0)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -268,13 +372,13 @@ class _LoginScreenState extends State<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
-                              'First-Time SMS Login',
+                              'Sign In with Mobile Number',
                               style: TextStyle(
                                   fontWeight: FontWeight.w800, fontSize: 16),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Enter your registered Nepal mobile number. We will auto-detect your role and send a 6-digit SMS code via Aakash SMS.',
+                              'Returning users sign in instantly with their saved 4-digit PIN (no SMS). New users verify once via SMS OTP.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 16),
@@ -288,11 +392,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 prefixIcon: Icon(Icons.phone_android_rounded),
                                 counterText: '',
                               ),
-                              onSubmitted: (_) => _sendOtp(),
+                              onSubmitted: (_) => _continueWithPhone(),
                             ),
                             const SizedBox(height: 16),
                             FilledButton.icon(
-                              onPressed: _busy ? null : _sendOtp,
+                              onPressed: _busy ? null : _continueWithPhone,
                               icon: _busy
                                   ? const SizedBox(
                                       width: 18,
@@ -300,18 +404,84 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: CircularProgressIndicator(
                                           strokeWidth: 2),
                                     )
-                                  : const Icon(Icons.sms_rounded),
-                              label: Text(
-                                  _busy ? 'Sending SMS OTP...' : 'Send SMS OTP'),
+                                  : const Icon(Icons.arrow_forward_rounded),
+                              label: Text(_busy ? 'Checking...' : 'Continue'),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
 
-                  // STEP 1: OTP VERIFY
-                  if (_step == 1) ...[
+                  // STEP 4: RETURNING USER — ENTER SAVED DB PIN (ZERO SMS!)
+                  if (_step == 4)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Enter Your 4-Digit PIN',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 16),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Welcome back (+977 $_verifiedPhone). Enter your saved PIN to sign in instantly.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 16),
+                            TextField(
+                              controller: _existingPinCtrl,
+                              keyboardType: TextInputType.number,
+                              maxLength: 4,
+                              obscureText: true,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                letterSpacing: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: '4-Digit PIN',
+                                counterText: '',
+                              ),
+                              onSubmitted: (_) => _loginWithSavedPin(),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: _busy ? null : _loginWithSavedPin,
+                              icon: const Icon(Icons.lock_open_rounded),
+                              label: Text(_busy ? 'Signing In...' : 'Sign In'),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => setState(() {
+                                            _step = 0;
+                                            _error = null;
+                                          }),
+                                  child: const Text('Change Number'),
+                                ),
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : _sendOtpForVerifiedPhone,
+                                  child: const Text('Forgot PIN (SMS OTP)'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // STEP 1: OTP VERIFY (First time or Forgot PIN)
+                  if (_step == 1)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -368,7 +538,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 TextButton(
                                   onPressed: (_busy || _resendCooldown > 0)
                                       ? null
-                                      : _sendOtp,
+                                      : _sendOtpForVerifiedPhone,
                                   child: Text(_resendCooldown > 0
                                       ? 'Resend (${_resendCooldown}s)'
                                       : 'Resend OTP'),
@@ -379,10 +549,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                  ],
 
-                  // STEP 2: PROFILE PICKER (multi-account phone)
-                  if (_step == 2) ...[
+                  // STEP 2: PROFILE PICKER
+                  if (_step == 2)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -393,11 +562,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               'Select Your Profile',
                               style: TextStyle(
                                   fontWeight: FontWeight.w800, fontSize: 16),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Multiple accounts were found for $_verifiedPhone. Choose which profile to open:',
-                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 12),
                             ..._matchedAccounts.map((acc) => Card(
@@ -413,26 +577,33 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w800)),
                                     subtitle: Text(acc.title),
-                                    trailing: Chip(
-                                      label: Text(acc.role,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700)),
-                                    ),
-                                    onTap: () => setState(() {
-                                      _chosenAccount = acc;
-                                      _step = 3;
-                                    }),
+                                    trailing: Chip(label: Text(acc.role)),
+                                    onTap: () async {
+                                      if (_fromPinLogin) {
+                                        await widget.settings
+                                            .completeFirstTimeLogin(
+                                          session: acc,
+                                          pin: _verifiedExistingPin,
+                                          enableBiometric:
+                                              widget.settings.biometricEnabled,
+                                        );
+                                        if (mounted) widget.onLoginComplete();
+                                      } else {
+                                        setState(() {
+                                          _chosenAccount = acc;
+                                          _step = 3;
+                                        });
+                                      }
+                                    },
                                   ),
                                 )),
                           ],
                         ),
                       ),
                     ),
-                  ],
 
-                  // STEP 3: SET 4-DIGIT PIN & BIOMETRIC
-                  if (_step == 3 && _chosenAccount != null) ...[
+                  // STEP 3: SET COMPULSORY 4-DIGIT PIN (SAVED TO DB) + OPTIONAL BIOMETRIC
+                  if (_step == 3 && _chosenAccount != null)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(18),
@@ -471,13 +642,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const Divider(height: 24),
                             const Text(
-                              'Set Quick Unlock PIN & Biometric',
+                              'Set Your Permanent 4-Digit PIN (Required)',
                               style: TextStyle(
                                   fontWeight: FontWeight.w800, fontSize: 15),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Next time you open the app, unlock instantly with Fingerprint or this 4-digit PIN — no SMS needed.',
+                              'Your PIN is saved securely in the cloud database. Even if you log out, sign back in with this PIN — no SMS needed.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 14),
@@ -487,7 +658,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               maxLength: 4,
                               obscureText: true,
                               decoration: const InputDecoration(
-                                labelText: 'Create 4-Digit PIN',
+                                labelText: 'Create 4-Digit PIN *',
                                 counterText: '',
                               ),
                             ),
@@ -498,16 +669,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               maxLength: 4,
                               obscureText: true,
                               decoration: const InputDecoration(
-                                labelText: 'Confirm 4-Digit PIN',
+                                labelText: 'Confirm 4-Digit PIN *',
                                 counterText: '',
                               ),
-                              onSubmitted: (_) => _finishSetup(),
+                              onSubmitted: (_) => _finishFirstTimeSetup(),
                             ),
                             if (_biometricAvailable) ...[
                               const SizedBox(height: 8),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Enable Fingerprint Unlock'),
+                                title: const Text(
+                                    'Enable Fingerprint Unlock (Optional)'),
                                 value: _enableBiometric,
                                 onChanged: (v) =>
                                     setState(() => _enableBiometric = v),
@@ -515,15 +687,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                             const SizedBox(height: 14),
                             FilledButton.icon(
-                              onPressed: _busy ? null : _finishSetup,
+                              onPressed: _busy ? null : _finishFirstTimeSetup,
                               icon: const Icon(Icons.lock_open_rounded),
-                              label: const Text('Save & Open App'),
+                              label: Text(_busy
+                                  ? 'Saving PIN to Cloud...'
+                                  : 'Save PIN & Open App'),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ],
                 ],
               ),
             ),
