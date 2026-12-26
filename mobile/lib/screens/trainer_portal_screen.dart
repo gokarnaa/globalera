@@ -6,6 +6,7 @@ import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
 import '../widgets/erp_detail_sheet.dart';
 import '../widgets/erp_entity_card.dart';
+import '../widgets/erp_student_card.dart';
 import 'academics_screen.dart';
 import 'admin_modules_screen.dart';
 import 'attendance_screen.dart';
@@ -226,18 +227,14 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                       final grp = _myGroups
                           .where((g) => g.id == s.groupId)
                           .firstOrNull;
-                      return ErpEntityCard(
-                        title: s.name,
-                        code: s.tgid,
-                        subtitle: grp?.groupCode,
-                        statusLabel: s.status,
-                        commActions: [
-                          ErpCommAction.call(() => QuickActions.call(s.phone)),
-                          ErpCommAction.sms(() => QuickActions.sms(s.phone)),
-                          ErpCommAction.whatsApp(
-                              () => QuickActions.whatsApp(s.phone)),
-                        ],
-                        onTap: () => showErpDetailSheet(
+                      final crs = _courses
+                          .where((c) => c.id == grp?.courseId)
+                          .firstOrNull;
+                      return ErpStudentMasterCard(
+                        student: s,
+                        group: grp,
+                        course: crs,
+                        onViewDetails: () => showErpDetailSheet(
                           context,
                           title: s.name,
                           code: s.tgid,
@@ -260,34 +257,28 @@ class _TrainerPortalScreenState extends State<TrainerPortalScreen> {
                           onCall: () => QuickActions.call(s.phone),
                           onWhatsApp: () => QuickActions.whatsApp(s.phone),
                         ),
-                        fields: [
-                          ErpCardField(
-                            label: 'Mobile',
-                            value: s.phone,
-                            icon: Icons.phone_outlined,
-                          ),
-                          ErpCardField(
-                            label: 'Batch',
-                            value: grp != null
-                                ? '${grp.groupCode} (${grp.shift})'
-                                : 'Assigned',
-                            icon: Icons.groups_outlined,
-                          ),
-                        ],
-                        actions: [
-                          ErpCardAction(
-                            label: 'Call Trainee',
-                            icon: Icons.call_rounded,
-                            tone: ErpTone.success,
-                            onTap: () => QuickActions.call(s.phone),
-                          ),
-                          ErpCardAction(
-                            label: 'WhatsApp Trainee',
-                            icon: Icons.chat_rounded,
-                            tone: ErpTone.teal,
-                            onTap: () => QuickActions.whatsApp(s.phone),
-                          ),
-                        ],
+                        onOpenAttendance: () =>
+                            StudentQuickSheets.showAttendanceHistory(
+                          context,
+                          settings: widget.settings,
+                          student: s,
+                        ),
+                        onOpenLessons: () =>
+                            StudentQuickSheets.showLessonsAndSyllabus(
+                          context,
+                          settings: widget.settings,
+                          student: s,
+                          course: crs,
+                        ),
+                        onOpenQrId: () =>
+                            StudentQuickSheets.showDigitalQrIdDialog(
+                          context,
+                          student: s,
+                          course: crs,
+                          group: grp,
+                        ),
+                        onCall: () => QuickActions.call(s.phone),
+                        onWhatsApp: () => QuickActions.whatsApp(s.phone),
                       );
                     },
                   ),

@@ -6,6 +6,7 @@ import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
 import '../widgets/erp_detail_sheet.dart';
 import '../widgets/erp_entity_card.dart';
+import '../widgets/erp_student_card.dart';
 
 class StudentsScreen extends StatefulWidget {
   final AppSettings settings;
@@ -20,6 +21,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
   String? _error;
   List<StudentModel> _students = [];
   List<TrainingGroupModel> _groups = [];
+  List<CourseModel> _courses = [];
   String _search = '';
   String _statusFilter = 'All';
 
@@ -38,11 +40,13 @@ class _StudentsScreenState extends State<StudentsScreen> {
       final res = await Future.wait([
         widget.settings.api.fetchStudents(),
         widget.settings.api.fetchGroups(),
+        widget.settings.api.fetchCourses(),
       ]);
       if (!mounted) return;
       setState(() {
         _students = res[0] as List<StudentModel>;
         _groups = res[1] as List<TrainingGroupModel>;
+        _courses = res[2] as List<CourseModel>;
         _loading = false;
       });
     } catch (e) {
@@ -64,15 +68,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final tgidCtrl = TextEditingController(
       text: existing?.tgid ??
-          'GETS-${DateTime.now().year}-${(DateTime.now().millisecondsSinceEpoch % 10000)}',
+          'TGID-${1000 + (DateTime.now().millisecondsSinceEpoch % 9000)}',
     );
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final bioCtrl = TextEditingController(text: existing?.biometricId ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
     final addressCtrl =
         TextEditingController(text: existing?.currentAddress ?? '');
+    final photoCtrl = TextEditingController(text: existing?.photoUrl ?? '');
     final feeCtrl = TextEditingController(
-        text: existing != null ? existing.feeAmount.toStringAsFixed(0) : '0');
+        text: existing != null
+            ? existing.feeAmount.toStringAsFixed(0)
+            : (_courses.isNotEmpty
+                ? _courses.first.price.toStringAsFixed(0)
+                : '15000'));
     final paidCtrl = TextEditingController(
         text: existing != null ? existing.feePaid.toStringAsFixed(0) : '0');
     String status = existing?.status ?? 'Active';
@@ -111,8 +120,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     Expanded(
                       child: TextField(
                         controller: tgidCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'TGID *'),
+                        decoration: const InputDecoration(labelText: 'TGID *'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -120,8 +128,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       child: TextField(
                         controller: phoneCtrl,
                         keyboardType: TextInputType.phone,
-                        decoration:
-                            const InputDecoration(labelText: 'Phone *'),
+                        decoration: const InputDecoration(labelText: 'Phone *'),
                       ),
                     ),
                   ],
@@ -145,7 +152,19 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                     overflow: TextOverflow.ellipsis),
                               )),
                         ],
-                        onChanged: (v) => setSheet(() => groupId = v),
+                        onChanged: (v) {
+                          final grp =
+                              _groups.where((g) => g.id == v).firstOrNull;
+                          final crs = _courses
+                              .where((c) => c.id == grp?.courseId)
+                              .firstOrNull;
+                          setSheet(() {
+                            groupId = v;
+                            if (existing == null && crs != null) {
+                              feeCtrl.text = crs.price.toStringAsFixed(0);
+                            }
+                          });
+                        },
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -153,8 +172,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       width: 118,
                       child: TextField(
                         controller: bioCtrl,
-                        decoration: const InputDecoration(
-                            labelText: 'Machine ID'),
+                        decoration:
+                            const InputDecoration(labelText: 'Machine ID'),
                       ),
                     ),
                   ],
@@ -167,7 +186,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         controller: feeCtrl,
                         keyboardType: TextInputType.number,
                         decoration:
-                            const InputDecoration(labelText: 'Total Fee (NPR)'),
+                            const InputDecoration(labelText: 'Total Fee (Rs.)'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -176,7 +195,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                         controller: paidCtrl,
                         keyboardType: TextInputType.number,
                         decoration:
-                            const InputDecoration(labelText: 'Paid (NPR)'),
+                            const InputDecoration(labelText: 'Paid (Rs.)'),
                       ),
                     ),
                   ],
@@ -196,13 +215,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ),
                 const SizedBox(height: 10),
                 TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
                   controller: addressCtrl,
                   decoration: const InputDecoration(labelText: 'Address'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  controller: photoCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Student Photo URL (Optional)'),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -226,6 +252,9 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               biometricId: bioCtrl.text.trim(),
                               email: emailCtrl.text.trim(),
                               currentAddress: addressCtrl.text.trim(),
+                              photoUrl: photoCtrl.text.trim().isEmpty
+                                  ? existing?.photoUrl
+                                  : photoCtrl.text.trim(),
                               fatherName: existing?.fatherName,
                               guardianContact: existing?.guardianContact,
                               feeAmount:
@@ -296,14 +325,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
     _load();
   }
 
-  void _showStudentDetail(StudentModel s) {
+  void _showStudentDetail(
+      StudentModel s, TrainingGroupModel? grp, CourseModel? crs) {
     final nf = NumberFormat('#,##0');
     final bs = NepaliDateHelper.toBsShort(s.admissionDate);
     showErpDetailSheet(
       context,
       title: s.name,
       code: s.tgid,
-      subtitle: _groupLabel(s.groupId),
+      subtitle: crs?.title ?? _groupLabel(s.groupId),
       statusLabel: s.status,
       chips: [
         ErpDetailChip(
@@ -311,6 +341,12 @@ class _StudentsScreenState extends State<StudentsScreen> {
           icon: Icons.event_available_rounded,
           tone: ErpTone.info,
         ),
+        if (grp != null)
+          ErpDetailChip(
+            label: 'Batch: ${grp.groupCode} • Shift ${grp.shift}',
+            icon: Icons.groups_rounded,
+            tone: ErpTone.purple,
+          ),
         if (s.biometricId != null && s.biometricId!.isNotEmpty)
           ErpDetailChip(
             label: 'Machine ID: #${s.biometricId}',
@@ -325,24 +361,32 @@ class _StudentsScreenState extends State<StudentsScreen> {
           icon: Icons.phone_outlined,
         ),
         ErpCardField(
-          label: 'Training Batch',
-          value: _groupLabel(s.groupId),
-          icon: Icons.groups_outlined,
+          label: 'Email',
+          value: (s.email != null && s.email!.isNotEmpty) ? s.email! : '—',
+          icon: Icons.mail_outline_rounded,
         ),
         ErpCardField(
-          label: 'Total Agreed Fee',
-          value: 'NPR ${nf.format(s.feeAmount)}',
+          label: 'Enrolled Course',
+          value: crs != null
+              ? '${crs.title} (${crs.durationValue} ${crs.durationUnit} • ${crs.totalHours}h)'
+              : 'Vocational Program',
+          icon: Icons.school_outlined,
+          fullWidth: true,
+        ),
+        ErpCardField(
+          label: 'Total Fee',
+          value: 'Rs. ${nf.format(s.feeAmount)}',
           icon: Icons.sell_outlined,
         ),
         ErpCardField(
-          label: 'Fee Paid',
-          value: 'NPR ${nf.format(s.feePaid)}',
+          label: 'Paid Amount',
+          value: 'Rs. ${nf.format(s.feePaid)}',
           icon: Icons.check_circle_outline_rounded,
           valueColor: const Color(0xFF059669),
         ),
         ErpCardField(
-          label: 'Remaining Fee Due',
-          value: s.feeDue > 0 ? 'NPR ${nf.format(s.feeDue)}' : 'Cleared ✓',
+          label: 'Remaining Due',
+          value: s.feeDue > 0 ? 'Rs. ${nf.format(s.feeDue)}' : 'Cleared ✓',
           icon: Icons.account_balance_wallet_outlined,
           valueColor:
               s.feeDue > 0 ? const Color(0xFFE11D48) : const Color(0xFF059669),
@@ -384,7 +428,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
         final q = _search.toLowerCase();
         return s.name.toLowerCase().contains(q) ||
             s.tgid.toLowerCase().contains(q) ||
-            s.phone.toLowerCase().contains(q);
+            s.phone.toLowerCase().contains(q) ||
+            (s.email ?? '').toLowerCase().contains(q);
       }
       return true;
     }).toList();
@@ -425,7 +470,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
               ),
               ErpKpiItem(
                 label: 'Fee Due',
-                value: 'NPR ${nf.format(totalDue)}',
+                value: 'Rs. ${nf.format(totalDue)}',
                 icon: Icons.payments_rounded,
                 tone: totalDue > 0 ? ErpTone.warning : ErpTone.success,
               ),
@@ -436,7 +481,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
             child: TextField(
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search_rounded),
-                hintText: 'Search trainee name, TGID, phone...',
+                hintText: 'Search student name, TGID, phone, email...',
               ),
               onChanged: (v) => setState(() => _search = v),
             ),
@@ -502,120 +547,53 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               itemCount: filtered.length,
                               itemBuilder: (_, i) {
                                 final s = filtered[i];
-                                final bs = NepaliDateHelper.toBsShort(
-                                    s.admissionDate);
-                                final feeRatio = s.feeAmount > 0
-                                    ? (s.feePaid / s.feeAmount)
-                                    : 1.0;
+                                final grp = _groups
+                                    .where((g) => g.id == s.groupId)
+                                    .firstOrNull;
+                                final crs = _courses
+                                    .where((c) => c.id == grp?.courseId)
+                                    .firstOrNull;
 
-                                return ErpEntityCard(
-                                  title: s.name,
-                                  code: s.tgid,
-                                  subtitle: s.tgid,
-                                  avatarBadge: (s.biometricId != null &&
-                                          s.biometricId!.isNotEmpty)
-                                      ? '#${s.biometricId}'
-                                      : '#${i + 1}',
-                                  topPillLabel: s.feeDue > 0
-                                      ? 'Due: ${nf.format(s.feeDue)}'
-                                      : 'Fee Cleared ✓',
-                                  topPillIcon: s.feeDue > 0
-                                      ? Icons.payments_outlined
-                                      : Icons.verified_rounded,
-                                  primaryActionTone: s.feeDue > 0
-                                      ? ErpTone.warning
-                                      : ErpTone.success,
-                                  tags: [
-                                    ErpCardTag(
-                                      label: _groupLabel(s.groupId),
-                                      icon: Icons.groups_rounded,
-                                      tone: ErpTone.success,
-                                    ),
-                                    ErpCardTag(
-                                      label: s.phone,
-                                      icon: Icons.call_rounded,
-                                      tone: ErpTone.purple,
-                                      onTap: () => QuickActions.call(s.phone),
-                                    ),
-                                  ],
-                                  commActions: [
-                                    ErpCommAction.call(
-                                        () => QuickActions.call(s.phone)),
-                                    ErpCommAction.sms(
-                                        () => QuickActions.sms(s.phone)),
-                                    ErpCommAction.whatsApp(
-                                        () => QuickActions.whatsApp(s.phone)),
-                                  ],
-                                  statusLabel: s.status,
-                                  statusOptions: const [
-                                    'Active',
-                                    'OJT',
-                                    'Completed',
-                                    'Placed',
-                                    'Dropout'
-                                  ],
+                                return ErpStudentMasterCard(
+                                  student: s,
+                                  group: grp,
+                                  course: crs,
                                   onStatusChanged: (st) =>
                                       _updateStudentStatus(s, st),
-                                  onTap: () => _showStudentDetail(s),
-                                  fields: [
-                                    ErpCardField(
-                                      label: 'Training Batch',
-                                      value: _groupLabel(s.groupId),
-                                      icon: Icons.school_rounded,
-                                    ),
-                                    ErpCardField(
-                                      label: 'Admitted (BS)',
-                                      value: '$bs BS',
-                                      icon: Icons.event_available_rounded,
-                                    ),
-                                    ErpCardField(
-                                      label: 'TGID',
-                                      value: s.tgid,
-                                    ),
-                                    ErpCardField(
-                                      label: 'Total Fee',
-                                      value: 'NPR ${nf.format(s.feeAmount)}',
-                                    ),
-                                    ErpCardField(
-                                      label: 'Paid',
-                                      value: 'NPR ${nf.format(s.feePaid)}',
-                                      valueColor: const Color(0xFF059669),
-                                    ),
-                                    ErpCardField(
-                                      label: 'Balance',
-                                      value: s.feeDue > 0
-                                          ? 'NPR ${nf.format(s.feeDue)}'
-                                          : 'Cleared ✓',
-                                      valueColor: s.feeDue > 0
-                                          ? const Color(0xFFE11D48)
-                                          : const Color(0xFF059669),
-                                    ),
-                                  ],
-                                  progress: s.feeAmount > 0
-                                      ? ErpCardProgress(
-                                          label: 'Fee Installment Progress',
-                                          trailingText:
-                                              '${(feeRatio.clamp(0.0, 1.0) * 100).round()}% Paid',
-                                          fraction: feeRatio,
-                                          tone: s.feeDue > 0
-                                              ? ErpTone.warning
-                                              : ErpTone.success,
-                                        )
-                                      : null,
-                                  actions: [
-                                    ErpCardAction(
-                                      label: 'Edit Trainee',
-                                      icon: Icons.edit_outlined,
-                                      tone: ErpTone.info,
-                                      onTap: () => _openStudentForm(s),
-                                    ),
-                                    ErpCardAction(
-                                      label: 'Delete Trainee',
-                                      icon: Icons.delete_outline_rounded,
-                                      tone: ErpTone.danger,
-                                      onTap: () => _deleteStudent(s),
-                                    ),
-                                  ],
+                                  onViewDetails: () =>
+                                      _showStudentDetail(s, grp, crs),
+                                  onOpenAttendance: () =>
+                                      StudentQuickSheets.showAttendanceHistory(
+                                    context,
+                                    settings: widget.settings,
+                                    student: s,
+                                  ),
+                                  onOpenLessons: () =>
+                                      StudentQuickSheets.showLessonsAndSyllabus(
+                                    context,
+                                    settings: widget.settings,
+                                    student: s,
+                                    course: crs,
+                                  ),
+                                  onOpenFees: () =>
+                                      StudentQuickSheets.showStudentFeeLedger(
+                                    context,
+                                    settings: widget.settings,
+                                    student: s,
+                                    onChanged: _load,
+                                  ),
+                                  onOpenQrId: () =>
+                                      StudentQuickSheets.showDigitalQrIdDialog(
+                                    context,
+                                    student: s,
+                                    course: crs,
+                                    group: grp,
+                                  ),
+                                  onCall: () => QuickActions.call(s.phone),
+                                  onWhatsApp: () =>
+                                      QuickActions.whatsApp(s.phone),
+                                  onEdit: () => _openStudentForm(s),
+                                  onDelete: () => _deleteStudent(s),
                                 );
                               },
                             ),
