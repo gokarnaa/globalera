@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
+import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_entity_card.dart';
 
 class LeadsScreen extends StatefulWidget {
   final AppSettings settings;
@@ -62,8 +65,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
 
   Future<void> _importFromPhoneContacts() async {
     try {
-      final granted =
-          await FlutterContacts.requestPermission(readonly: true);
+      final granted = await FlutterContacts.requestPermission(readonly: true);
       if (!granted) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -73,8 +75,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
         return;
       }
       final contacts = await FlutterContacts.getContacts(withProperties: true);
-      final withPhones =
-          contacts.where((c) => c.phones.isNotEmpty).toList();
+      final withPhones = contacts.where((c) => c.phones.isNotEmpty).toList();
       if (!mounted) return;
 
       final existingPhones = _leads
@@ -131,9 +132,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
                                   }
                                 }),
                         title: Text(c.displayName),
-                        subtitle: Text(isDup
-                            ? '$phone (Already in CRM)'
-                            : phone),
+                        subtitle:
+                            Text(isDup ? '$phone (Already in CRM)' : phone),
                       );
                     },
                   ),
@@ -161,7 +161,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Imported $imported contact(s) to CRM Leads!')),
+          SnackBar(
+              content: Text('Imported $imported contact(s) to CRM Leads!')),
         );
         _load();
       }
@@ -223,7 +224,10 @@ class _LeadsScreenState extends State<LeadsScreen> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: status,
+                        initialValue: _statuses.contains(status) &&
+                                status != 'All'
+                            ? status
+                            : 'New',
                         decoration: const InputDecoration(labelText: 'Status'),
                         items: _statuses
                             .where((s) => s != 'All')
@@ -236,7 +240,10 @@ class _LeadsScreenState extends State<LeadsScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: priority,
+                        initialValue: ['Low', 'Medium', 'High', 'Urgent']
+                                .contains(priority)
+                            ? priority
+                            : 'Medium',
                         decoration:
                             const InputDecoration(labelText: 'Priority'),
                         items: ['Low', 'Medium', 'High', 'Urgent']
@@ -282,8 +289,9 @@ class _LeadsScreenState extends State<LeadsScreen> {
                 const SizedBox(height: 10),
                 TextField(
                   controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
+                  maxLines: 3,
+                  decoration:
+                      const InputDecoration(labelText: 'Counseling Notes'),
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -383,31 +391,88 @@ class _LeadsScreenState extends State<LeadsScreen> {
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${lead.name} enrolled as Student (${student.tgid})!')),
+        SnackBar(
+            content:
+                Text('${lead.name} enrolled as Student (${student.tgid})!')),
       );
     }
     _load();
   }
 
   Future<void> _deleteLead(LeadModel lead) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Lead?'),
-        content: Text('Delete "${lead.name}" permanently from cloud CRM?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
+    final confirm = await ErpConfirmDialog.confirmDelete(
+      context,
+      title: 'Delete Lead?',
+      itemName: lead.name,
     );
-    if (confirm != true) return;
+    if (!confirm) return;
     await widget.settings.api.deleteLead(lead.id);
     _load();
+  }
+
+  void _showLeadDetail(LeadModel l, CourseModel? course) {
+    showErpDetailSheet(
+      context,
+      title: l.name,
+      code: '${l.priority.toUpperCase()} PRIORITY',
+      subtitle: l.source,
+      statusLabel: l.status,
+      chips: [
+        ErpDetailChip(
+          label: 'Source: ${l.source}',
+          icon: Icons.hub_outlined,
+          tone: ErpTone.info,
+        ),
+        if (course != null)
+          ErpDetailChip(
+            label: course.title,
+            icon: Icons.school_rounded,
+            tone: ErpTone.brand,
+          ),
+      ],
+      fields: [
+        ErpCardField(
+          label: 'Mobile Number',
+          value: l.phone,
+          icon: Icons.phone_outlined,
+        ),
+        ErpCardField(
+          label: 'Priority',
+          value: l.priority,
+          icon: Icons.flag_outlined,
+        ),
+        ErpCardField(
+          label: 'Interested Program',
+          value: course?.title ?? 'General Counseling',
+          icon: Icons.menu_book_outlined,
+          fullWidth: true,
+        ),
+        if (l.address != null && l.address!.isNotEmpty)
+          ErpCardField(
+            label: 'Address',
+            value: l.address!,
+            icon: Icons.place_outlined,
+            fullWidth: true,
+          ),
+      ],
+      sections: [
+        if (l.notes != null && l.notes!.trim().isNotEmpty)
+          ErpDetailSection(
+            title: 'Counseling & Follow-Up Notes',
+            content: l.notes!,
+            icon: Icons.notes_rounded,
+            tone: ErpTone.brand,
+          ),
+      ],
+      onCall: () => QuickActions.call(l.phone),
+      onWhatsApp: () => QuickActions.whatsApp(l.phone),
+      onEdit: () => _openLeadForm(l),
+      onDelete: () => _deleteLead(l),
+      primaryActionLabel: l.status != 'Admitted' ? 'Enroll Student' : null,
+      primaryActionIcon: Icons.how_to_reg_rounded,
+      onPrimaryAction:
+          l.status != 'Admitted' ? () => _convertLeadToStudent(l) : null,
+    );
   }
 
   @override
@@ -422,6 +487,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
       }
       return true;
     }).toList();
+    final newCount = _leads.where((l) => l.status == 'New').length;
+    final admittedCount = _leads.where((l) => l.status == 'Admitted').length;
 
     return Scaffold(
       appBar: AppBar(
@@ -446,8 +513,30 @@ class _LeadsScreenState extends State<LeadsScreen> {
       ),
       body: Column(
         children: [
+          ErpKpiStrip(
+            items: [
+              ErpKpiItem(
+                label: 'All Leads',
+                value: '${_leads.length}',
+                icon: Icons.contact_phone_rounded,
+                tone: ErpTone.brand,
+              ),
+              ErpKpiItem(
+                label: 'New',
+                value: '$newCount',
+                icon: Icons.fiber_new_rounded,
+                tone: ErpTone.info,
+              ),
+              ErpKpiItem(
+                label: 'Admitted',
+                value: '$admittedCount',
+                icon: Icons.how_to_reg_rounded,
+                tone: ErpTone.success,
+              ),
+            ],
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: TextField(
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search_rounded),
@@ -457,7 +546,7 @@ class _LeadsScreenState extends State<LeadsScreen> {
             ),
           ),
           SizedBox(
-            height: 40,
+            height: 38,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -480,111 +569,110 @@ class _LeadsScreenState extends State<LeadsScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text(_error!))
+                      ? ErpEmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: 'Could Not Load CRM Leads',
+                          subtitle: _error!,
+                          actionLabel: 'Retry',
+                          onAction: _load,
+                        )
                       : filtered.isEmpty
-                          ? const Center(child: Text('No leads found.'))
+                          ? ErpEmptyState(
+                              icon: Icons.person_search_rounded,
+                              title: (_search.isNotEmpty ||
+                                      _statusFilter != 'All')
+                                  ? 'No Leads Match Current Filter'
+                                  : 'No CRM Leads Yet',
+                              subtitle: (_search.isNotEmpty ||
+                                      _statusFilter != 'All')
+                                  ? 'Reset filters or try a different search term.'
+                                  : 'Add inquiries or import phone contacts to begin counseling.',
+                              actionLabel:
+                                  (_search.isNotEmpty || _statusFilter != 'All')
+                                      ? 'Reset Filter'
+                                      : 'Add New Lead',
+                              onAction:
+                                  (_search.isNotEmpty || _statusFilter != 'All')
+                                      ? () => setState(() {
+                                            _search = '';
+                                            _statusFilter = 'All';
+                                          })
+                                      : () => _openLeadForm(),
+                            )
                           : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
                               itemCount: filtered.length,
                               itemBuilder: (_, i) {
                                 final l = filtered[i];
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 10),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Text(l.name,
-                                                  style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      fontSize: 15)),
-                                            ),
-                                            Chip(
-                                              label: Text(l.status,
-                                                  style: const TextStyle(
-                                                      fontSize: 11)),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                            ),
-                                          ],
-                                        ),
-                                        Text('${l.phone} • ${l.source}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall),
-                                        if (l.notes != null &&
-                                            l.notes!.isNotEmpty)
-                                          Padding(
-                                            padding:
-                                                const EdgeInsets.only(top: 4),
-                                            child: Text(l.notes!,
-                                                maxLines: 2,
-                                                overflow:
-                                                    TextOverflow.ellipsis),
-                                          ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            IconButton(
-                                              tooltip: 'Call',
-                                              icon: const Icon(
-                                                  Icons.call_rounded,
-                                                  color: Colors.green),
-                                              onPressed: () =>
-                                                  QuickActions.call(l.phone),
-                                            ),
-                                            IconButton(
-                                              tooltip: 'WhatsApp',
-                                              icon: const Icon(
-                                                  Icons.chat_rounded,
-                                                  color: Color(0xFF16A34A)),
-                                              onPressed: () =>
-                                                  QuickActions.whatsApp(
-                                                      l.phone),
-                                            ),
-                                            IconButton(
-                                              tooltip: 'SMS',
-                                              icon: const Icon(
-                                                  Icons.sms_rounded,
-                                                  color: Colors.blue),
-                                              onPressed: () =>
-                                                  QuickActions.sms(l.phone),
-                                            ),
-                                            const Spacer(),
-                                            if (l.status != 'Admitted')
-                                              IconButton(
-                                                tooltip: 'Convert to Student',
-                                                icon: const Icon(
-                                                    Icons.how_to_reg_rounded,
-                                                    color: Color(0xFF059669)),
-                                                onPressed: () =>
-                                                    _convertLeadToStudent(l),
-                                              ),
-                                            IconButton(
-                                              tooltip: 'Edit',
-                                              icon: const Icon(
-                                                  Icons.edit_rounded),
-                                              onPressed: () =>
-                                                  _openLeadForm(l),
-                                            ),
-                                            IconButton(
-                                              tooltip: 'Delete',
-                                              icon: const Icon(
-                                                  Icons.delete_outline_rounded,
-                                                  color: Colors.redAccent),
-                                              onPressed: () => _deleteLead(l),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
+                                final course = _courses
+                                    .where((c) => c.id == l.courseId)
+                                    .firstOrNull;
+
+                                return ErpEntityCard(
+                                  title: l.name,
+                                  code: l.priority.toUpperCase(),
+                                  subtitle: l.source,
+                                  statusLabel: l.status,
+                                  onTap: () => _showLeadDetail(l, course),
+                                  fields: [
+                                    ErpCardField(
+                                      label: 'Mobile',
+                                      value: l.phone,
+                                      icon: Icons.phone_outlined,
                                     ),
-                                  ),
+                                    ErpCardField(
+                                      label: 'Course Interest',
+                                      value: course?.title ?? 'General Inquiry',
+                                      icon: Icons.school_outlined,
+                                    ),
+                                    if (l.address != null &&
+                                        l.address!.trim().isNotEmpty)
+                                      ErpCardField(
+                                        label: 'Address',
+                                        value: l.address!,
+                                        icon: Icons.place_outlined,
+                                        fullWidth: true,
+                                      ),
+                                  ],
+                                  previewLabel: (l.notes != null &&
+                                          l.notes!.trim().isNotEmpty)
+                                      ? 'Counseling Notes'
+                                      : null,
+                                  previewText: l.notes,
+                                  primaryActionLabel:
+                                      l.status != 'Admitted' ? 'Enroll' : null,
+                                  primaryActionIcon: Icons.how_to_reg_rounded,
+                                  primaryActionTone: ErpTone.success,
+                                  onPrimaryAction: l.status != 'Admitted'
+                                      ? () => _convertLeadToStudent(l)
+                                      : null,
+                                  actions: [
+                                    ErpCardAction(
+                                      label: 'Call Lead',
+                                      icon: Icons.call_rounded,
+                                      tone: ErpTone.success,
+                                      onTap: () => QuickActions.call(l.phone),
+                                    ),
+                                    ErpCardAction(
+                                      label: 'WhatsApp Lead',
+                                      icon: Icons.chat_rounded,
+                                      tone: ErpTone.teal,
+                                      onTap: () =>
+                                          QuickActions.whatsApp(l.phone),
+                                    ),
+                                    ErpCardAction(
+                                      label: 'Edit Lead',
+                                      icon: Icons.edit_outlined,
+                                      tone: ErpTone.info,
+                                      onTap: () => _openLeadForm(l),
+                                    ),
+                                    ErpCardAction(
+                                      label: 'Delete Lead',
+                                      icon: Icons.delete_outline_rounded,
+                                      tone: ErpTone.danger,
+                                      onTap: () => _deleteLead(l),
+                                    ),
+                                  ],
                                 );
                               },
                             ),

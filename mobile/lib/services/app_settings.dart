@@ -70,18 +70,73 @@ class AppSettings extends ChangeNotifier {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
+      appBarTheme: AppBarTheme(
+        centerTitle: false,
+        scrolledUnderElevation: 1,
+        backgroundColor: _themePreset == AppThemePreset.navy
+            ? const Color(0xFF0E1C36)
+            : (_themePreset == AppThemePreset.darkGraphite
+                ? const Color(0xFF161920)
+                : (_themePreset == AppThemePreset.sand
+                    ? const Color(0xFFFFFDF9)
+                    : Colors.white)),
+        titleTextStyle: TextStyle(
+          fontSize: 17.5,
+          fontWeight: FontWeight.w800,
+          color: _themePreset.brightness == Brightness.dark
+              ? const Color(0xFFF8FAFC)
+              : const Color(0xFF0F172A),
+        ),
+      ),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: _themePreset == AppThemePreset.navy
+            ? const Color(0xFF12213D)
+            : (_themePreset == AppThemePreset.darkGraphite
+                ? const Color(0xFF1B1F26)
+                : (_themePreset == AppThemePreset.sand
+                    ? const Color(0xFFFFFDF9)
+                    : Colors.white)),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.45),
           ),
         ),
       ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: _themePreset == AppThemePreset.navy
+            ? const Color(0xFF12213D)
+            : (_themePreset == AppThemePreset.darkGraphite
+                ? const Color(0xFF1B1F26)
+                : (_themePreset == AppThemePreset.sand
+                    ? const Color(0xFFFFFDF9)
+                    : Colors.white)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        fillColor: _themePreset == AppThemePreset.navy
+            ? const Color(0xFF0D1930)
+            : (_themePreset == AppThemePreset.darkGraphite
+                ? const Color(0xFF14171D)
+                : (_themePreset == AppThemePreset.sand
+                    ? const Color(0xFFF6EFE4)
+                    : const Color(0xFFF8FAFC))),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),

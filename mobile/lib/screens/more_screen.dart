@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
+import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_entity_card.dart';
 import 'academics_screen.dart';
 import 'admin_modules_screen.dart';
 import 'attendance_screen.dart';
@@ -17,15 +20,16 @@ class MoreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = ErpColors.of(context);
     final sections = [
       (
-        'ACADEMICS & OPERATIONS',
+        'ACADEMICS & CTEVT CURRICULUM',
         [
           (
             'Daily Attendance',
-            'Mark P / L / A per batch with BS+AD date',
+            'Mark P / L / A per batch with BS+AD date & biometric sync',
             Icons.fact_check_rounded,
-            const Color(0xFF059669),
+            ErpTone.success,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -33,21 +37,10 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
-            'Courses & Batches',
-            'Manage CTEVT curricula, hours, fees & batches',
-            Icons.menu_book_rounded,
-            const Color(0xFF2563EB),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => _CoursesBatchesPage(settings: settings)),
-                ),
-          ),
-          (
             'Occupations Master',
-            'Manage vocational trade categories & codes',
+            'Manage vocational trade sectors & CTEVT occupation codes',
             Icons.category_rounded,
-            const Color(0xFF0284C7),
+            ErpTone.info,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -55,65 +48,21 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
-            'Admissions & Fee Agreements',
-            'Formal enrollment contracts & installment plans',
-            Icons.how_to_reg_rounded,
-            const Color(0xFF059669),
+            'Courses & Training Batches',
+            'Manage CTEVT curricula, 390h weightage, fees & running shifts',
+            Icons.menu_book_rounded,
+            ErpTone.brand,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                      builder: (_) => AdmissionsScreen(settings: settings)),
-                ),
-          ),
-          (
-            'CTEVT Lesson Plans',
-            '4-step instructional objectives & assessments',
-            Icons.assignment_rounded,
-            const Color(0xFF6366F1),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => LessonPlanScreen(settings: settings)),
-                ),
-          ),
-          (
-            'Trainers Directory',
-            'Instructors CRUD + 1-tap Call & WhatsApp',
-            Icons.badge_rounded,
-            const Color(0xFF7C3AED),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => _TrainersPage(settings: settings)),
-                ),
-          ),
-          (
-            'Academic Calendar & Holidays',
-            'Dual BS+AD holiday schedule',
-            Icons.event_busy_rounded,
-            const Color(0xFFD97706),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => HolidaysScreen(settings: settings)),
-                ),
-          ),
-          (
-            'CTEVT Daily Log Book',
-            'Daily instructional delivery & practical hours',
-            Icons.auto_stories_rounded,
-            const Color(0xFF0284C7),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => CtevtLogBookScreen(settings: settings)),
+                      builder: (_) => _CoursesBatchesPage(settings: settings)),
                 ),
           ),
           (
             'Work Plan & CTEVT Syllabus',
-            'Session progress & unit-wise curriculum',
+            'Unit-wise learning outcomes, tools & daily session progress',
             Icons.event_note_rounded,
-            const Color(0xFF4F46E5),
+            ErpTone.brand,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -122,10 +71,32 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
+            'CTEVT 4-Step Lesson Plans',
+            'Objectives, tools, methodology, assessment & homework',
+            Icons.assignment_rounded,
+            ErpTone.purple,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => LessonPlanScreen(settings: settings)),
+                ),
+          ),
+          (
+            'CTEVT Daily Log Book',
+            'Daily delivered topics, practical skills & tools log',
+            Icons.auto_stories_rounded,
+            ErpTone.info,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => CtevtLogBookScreen(settings: settings)),
+                ),
+          ),
+          (
             'Competency Evaluations',
-            'Trainee skill mastery matrix',
+            'Unit mastery assessment & trainer action plans',
             Icons.assessment_rounded,
-            const Color(0xFF0D9488),
+            ErpTone.teal,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -134,10 +105,43 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
+            'Admissions & Fee Agreements',
+            'Formal enrollment contracts & 2-installment plans',
+            Icons.how_to_reg_rounded,
+            ErpTone.success,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => AdmissionsScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Trainers Directory',
+            'Certified instructors CRUD + 1-tap Call & WhatsApp',
+            Icons.badge_rounded,
+            ErpTone.purple,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => _TrainersPage(settings: settings)),
+                ),
+          ),
+          (
+            'Academic Calendar & Holidays',
+            'Dual Bikram Sambat (BS) + AD holiday schedule',
+            Icons.event_busy_rounded,
+            ErpTone.warning,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => HolidaysScreen(settings: settings)),
+                ),
+          ),
+          (
             'Live Biometric Monitor',
-            'Real-time fingerprint & RFID punch logs',
+            'Real-time fingerprint & RFID attendance punch logs',
             Icons.fingerprint_rounded,
-            const Color(0xFF059669),
+            ErpTone.success,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -148,13 +152,35 @@ class MoreScreen extends StatelessWidget {
         ],
       ),
       (
-        'FINANCE, PLACEMENTS & CERTIFICATES',
+        'FINANCE, OJT & EMPLOYMENT PLACEMENT',
         [
           (
+            'Industry OJT & Placements (EPP)',
+            'OJT supervision, graduate jobs, salaries & 3M/6M retention',
+            Icons.work_rounded,
+            ErpTone.purple,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => OjtPlacementsScreen(settings: settings)),
+                ),
+          ),
+          (
+            'Partner Employers',
+            'Industry hosts, MoUs & 1-tap Supervisor Call/WhatsApp',
+            Icons.business_rounded,
+            ErpTone.brand,
+            () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => EmployersScreen(settings: settings)),
+                ),
+          ),
+          (
             'Fee Payments & Receipts',
-            'View receipts & collect trainee fees',
+            'Collect trainee fees & share WhatsApp receipts',
             Icons.receipt_long_rounded,
-            const Color(0xFF059669),
+            ErpTone.success,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -163,9 +189,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Expenses & Finance Summary',
-            'Income vs Expense KPIs & operating expenses',
+            'Income vs Expense KPIs & operating expenditure ledger',
             Icons.account_balance_wallet_rounded,
-            const Color(0xFFDC2626),
+            ErpTone.danger,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -175,9 +201,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Payouts, Cash Closing & Vendors',
-            'Trainer payouts, daily counter cash & suppliers',
+            'Trainer payouts, daily counter cash & supplier payables',
             Icons.point_of_sale_rounded,
-            const Color(0xFF0F766E),
+            ErpTone.teal,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -187,9 +213,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Referral Partners / Agents',
-            'Track referral agents & commission rates',
+            'Track referral agents & commission percentages',
             Icons.handshake_rounded,
-            const Color(0xFF9333EA),
+            ErpTone.purple,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -198,9 +224,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Issued Certificates',
-            'Verified CTEVT certificates & issue dates',
+            'Verified CTEVT graduate certificates & issue dates',
             Icons.workspace_premium_rounded,
-            const Color(0xFFD97706),
+            ErpTone.warning,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -208,32 +234,10 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
-            'Partner Employers',
-            'Industry partners, MoUs & 1-tap Call/WA',
-            Icons.business_rounded,
-            const Color(0xFF1D4ED8),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => EmployersScreen(settings: settings)),
-                ),
-          ),
-          (
-            'Industry OJT & Placements (EPP)',
-            'OJT tracking & graduate employment records',
-            Icons.work_rounded,
-            const Color(0xFF7C3AED),
-            () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => OjtPlacementsScreen(settings: settings)),
-                ),
-          ),
-          (
             'Executive Reports & Audit Trail',
-            'Conversion %, Financial Net Surplus & Security Logs',
+            'Lead conversion %, Financial Net Surplus & Security Logs',
             Icons.bar_chart_rounded,
-            const Color(0xFF0F766E),
+            ErpTone.teal,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -248,9 +252,9 @@ class MoreScreen extends StatelessWidget {
         [
           (
             'Aakash SMS Broadcast',
-            'Send instant SMS via Aakash SMS gateway',
+            'Send instant SMS via Aakash SMS Nepal gateway',
             Icons.sms_rounded,
-            const Color(0xFF0284C7),
+            ErpTone.info,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -259,9 +263,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Notice Board',
-            'Publish notices for Students, Trainers & Staff',
+            'Publish official notices for Students, Trainers & Staff',
             Icons.campaign_rounded,
-            const Color(0xFFEA580C),
+            ErpTone.warning,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -269,10 +273,10 @@ class MoreScreen extends StatelessWidget {
                 ),
           ),
           (
-            'User Access & OTP Portals',
+            'User Access & PIN/OTP Portals',
             'Manage Admin, Staff, Trainer & Student logins',
             Icons.admin_panel_settings_rounded,
-            const Color(0xFF4F46E5),
+            ErpTone.brand,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -283,7 +287,7 @@ class MoreScreen extends StatelessWidget {
             'Campus & OJT Map',
             'Built-in Map / Satellite / Hybrid / Terrain & Search',
             Icons.map_rounded,
-            const Color(0xFF0D9488),
+            ErpTone.teal,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const MapScreen()),
@@ -291,9 +295,9 @@ class MoreScreen extends StatelessWidget {
           ),
           (
             'Settings, Themes & OTA Update',
-            '4 Themes, Fingerprint/PIN lock, Logout & APK Update',
+            '4 Themes, Compulsory PIN, Biometric & In-Place APK Update',
             Icons.settings_rounded,
-            const Color(0xFF475569),
+            ErpTone.neutral,
             () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -305,36 +309,60 @@ class MoreScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('All Admin Modules')),
+      appBar: AppBar(title: const Text('All ERP Modules')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           for (final sec in sections) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
               child: Text(
                 sec.$1,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.7,
+                  color: c.textMuted,
+                ),
               ),
             ),
-            ...sec.$2.map((item) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: item.$4.withValues(alpha: 0.14),
-                      child: Icon(item.$3, color: item.$4),
+            ...sec.$2.map((item) {
+              final p = c.tone(item.$4);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: c.cardBg,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: c.borderSubtle),
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 3),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: p.softBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.border),
                     ),
-                    title: Text(item.$1,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text(item.$2),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: item.$5,
+                    child: Icon(item.$3, color: p.fg, size: 20),
                   ),
-                )),
+                  title: Text(item.$1,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: c.textPrimary)),
+                  subtitle: Text(item.$2,
+                      style: TextStyle(fontSize: 12.2, color: c.textMuted)),
+                  trailing:
+                      Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                  onTap: item.$5,
+                ),
+              );
+            }),
             const SizedBox(height: 6),
           ],
         ],
@@ -343,6 +371,7 @@ class MoreScreen extends StatelessWidget {
   }
 }
 
+// COURSES & TRAINING BATCHES (2-Tier Card + Real Capacity Progress + Full 360° Sheet)
 class _CoursesBatchesPage extends StatefulWidget {
   final AppSettings settings;
   const _CoursesBatchesPage({required this.settings});
@@ -356,6 +385,7 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
   List<CourseModel> _courses = [];
   List<TrainingGroupModel> _groups = [];
   List<TrainerModel> _trainers = [];
+  List<StudentModel> _students = [];
 
   @override
   void initState() {
@@ -369,80 +399,121 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
       widget.settings.api.fetchCourses(),
       widget.settings.api.fetchGroups(),
       widget.settings.api.fetchTrainers(),
+      widget.settings.api.fetchStudents(),
     ]);
     if (!mounted) return;
     setState(() {
       _courses = res[0] as List<CourseModel>;
       _groups = res[1] as List<TrainingGroupModel>;
       _trainers = res[2] as List<TrainerModel>;
+      _students = res[3] as List<StudentModel>;
       _loading = false;
     });
   }
 
   Future<void> _openCourseForm([CourseModel? existing]) async {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final codeCtrl = TextEditingController(text: existing?.courseCode ?? '');
     final priceCtrl = TextEditingController(
         text: existing != null ? existing.price.toStringAsFixed(0) : '15000');
     final hoursCtrl =
         TextEditingController(text: '${existing?.totalHours ?? 390}');
+    String level = existing?.level ?? 'Level 1';
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 18,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(existing == null ? 'Add New Course' : 'Edit Course',
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Course Title *')),
-            const SizedBox(height: 10),
-            Row(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 18,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: TextField(
-                      controller: priceCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Fee (NPR)')),
+                Text(existing == null ? 'Add CTEVT Course' : 'Edit Course',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: titleCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Course Title *')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: codeCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Course Code')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue:
+                            ['Level 1', 'Level 2', 'Level 3', 'Basic Short']
+                                    .contains(level)
+                                ? level
+                                : 'Level 1',
+                        decoration:
+                            const InputDecoration(labelText: 'CTEVT Level'),
+                        items: ['Level 1', 'Level 2', 'Level 3', 'Basic Short']
+                            .map((l) =>
+                                DropdownMenuItem(value: l, child: Text(l)))
+                            .toList(),
+                        onChanged: (v) =>
+                            setSheet(() => level = v ?? 'Level 1'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                      controller: hoursCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Total Hours')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: priceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: 'Fee (NPR)')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                          controller: hoursCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: 'Total Hours')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () async {
+                    if (titleCtrl.text.trim().isEmpty) return;
+                    await widget.settings.api.upsertCourse(CourseModel(
+                      id: existing?.id ??
+                          'CRS-${DateTime.now().millisecondsSinceEpoch}',
+                      title: titleCtrl.text.trim(),
+                      courseCode: codeCtrl.text.trim(),
+                      level: level,
+                      price: double.tryParse(priceCtrl.text.trim()) ?? 0,
+                      totalHours: int.tryParse(hoursCtrl.text.trim()) ?? 390,
+                    ));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _load();
+                  },
+                  child: const Text('Save Course'),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: () async {
-                if (titleCtrl.text.trim().isEmpty) return;
-                await widget.settings.api.upsertCourse(CourseModel(
-                  id: existing?.id ??
-                      'CRS-${DateTime.now().millisecondsSinceEpoch}',
-                  title: titleCtrl.text.trim(),
-                  price: double.tryParse(priceCtrl.text.trim()) ?? 0,
-                  totalHours: int.tryParse(hoursCtrl.text.trim()) ?? 390,
-                ));
-                if (ctx.mounted) Navigator.pop(ctx);
-                _load();
-              },
-              child: const Text('Save Course'),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -532,11 +603,13 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: shift,
+                        initialValue: ['A', 'B', 'C', 'D', 'E'].contains(shift)
+                            ? shift
+                            : 'A',
                         decoration: const InputDecoration(labelText: 'Shift'),
                         items: ['A', 'B', 'C', 'D', 'E']
-                            .map((s) =>
-                                DropdownMenuItem(value: s, child: Text('Shift $s')))
+                            .map((s) => DropdownMenuItem(
+                                value: s, child: Text('Shift $s')))
                             .toList(),
                         onChanged: (v) => setSheet(() => shift = v ?? 'A'),
                       ),
@@ -544,7 +617,14 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: status,
+                        initialValue: [
+                          'Upcoming',
+                          'Running',
+                          'OJT Phase',
+                          'Completed'
+                        ].contains(status)
+                            ? status
+                            : 'Running',
                         decoration: const InputDecoration(labelText: 'Status'),
                         items: ['Upcoming', 'Running', 'OJT Phase', 'Completed']
                             .map((s) =>
@@ -649,6 +729,28 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
     );
   }
 
+  Future<void> _deleteBatch(TrainingGroupModel g) async {
+    final ok = await ErpConfirmDialog.confirmDelete(
+      context,
+      title: 'Delete Training Batch?',
+      itemName: g.groupCode,
+    );
+    if (!ok) return;
+    await widget.settings.api.deleteGroup(g.id);
+    _load();
+  }
+
+  Future<void> _deleteCourse(CourseModel c) async {
+    final ok = await ErpConfirmDialog.confirmDelete(
+      context,
+      title: 'Delete Course?',
+      itemName: c.title,
+    );
+    if (!ok) return;
+    await widget.settings.api.deleteCourse(c.id);
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
@@ -657,6 +759,12 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Courses & Training Batches'),
+          actions: [
+            IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _load),
+          ],
           bottom: TabBar(
             tabs: [
               Tab(text: 'Batches (${_groups.length})'),
@@ -668,91 +776,239 @@ class _CoursesBatchesPageState extends State<_CoursesBatchesPage> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
+                  // TAB 1: TRAINING BATCHES
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openBatchForm(),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add Batch'),
                     ),
-                    body: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                      itemCount: _groups.length,
-                      itemBuilder: (_, i) {
-                        final g = _groups[i];
-                        final tr = _trainers
-                            .where((t) => t.id == g.trainerId)
-                            .firstOrNull;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            title: Text('${g.groupCode} • Shift ${g.shift}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800)),
-                            subtitle: Text(
-                                '${g.startTime} - ${g.endTime} • ${tr?.name ?? 'Unassigned'} • ${NepaliDateHelper.toBsShort(g.startDate)} BS'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit_rounded, size: 20),
-                                  onPressed: () => _openBatchForm(g),
+                    body: _groups.isEmpty
+                        ? ErpEmptyState(
+                            icon: Icons.groups_outlined,
+                            title: 'No Training Batches Created',
+                            subtitle:
+                                'Create running shift batches linked to courses and trainers.',
+                            actionLabel: 'Create Batch',
+                            onAction: () => _openBatchForm(),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+                            itemCount: _groups.length,
+                            itemBuilder: (_, i) {
+                              final g = _groups[i];
+                              final tr = _trainers
+                                  .where((t) => t.id == g.trainerId)
+                                  .firstOrNull;
+                              final cr = _courses
+                                  .where((c) => c.id == g.courseId)
+                                  .firstOrNull;
+                              final enrolled = _students
+                                  .where((s) => s.groupId == g.id)
+                                  .length;
+                              final cap =
+                                  g.maxCapacity > 0 ? g.maxCapacity : 25;
+                              final startBs =
+                                  NepaliDateHelper.toBsShort(g.startDate);
+                              final endBs =
+                                  NepaliDateHelper.toBsShort(g.expectedEndDate);
+
+                              return ErpEntityCard(
+                                title: cr?.title ?? g.groupCode,
+                                code: g.groupCode,
+                                subtitle: 'Shift ${g.shift}',
+                                statusLabel: g.status,
+                                avatarText: 'S-${g.shift}',
+                                onTap: () => showErpDetailSheet(
+                                  context,
+                                  title: cr?.title ?? g.groupCode,
+                                  code: g.groupCode,
+                                  subtitle: 'Shift ${g.shift}',
+                                  statusLabel: g.status,
+                                  avatarText: 'S-${g.shift}',
+                                  chips: [
+                                    ErpDetailChip(
+                                      label: '${g.startTime} - ${g.endTime}',
+                                      icon: Icons.schedule_rounded,
+                                      tone: ErpTone.info,
+                                    ),
+                                    ErpDetailChip(
+                                      label: '$enrolled / $cap Seats',
+                                      icon: Icons.groups_rounded,
+                                      tone: ErpTone.success,
+                                    ),
+                                  ],
+                                  fields: [
+                                    ErpCardField(
+                                      label: 'Lead Trainer',
+                                      value: tr?.name ?? 'Unassigned',
+                                      icon: Icons.person_outline_rounded,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Shift Timing',
+                                      value: '${g.startTime} - ${g.endTime}',
+                                      icon: Icons.access_time_rounded,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Start Date',
+                                      value: '$startBs BS (${g.startDate})',
+                                      icon: Icons.play_arrow_rounded,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Expected Completion',
+                                      value: '$endBs BS (${g.expectedEndDate})',
+                                      icon: Icons.flag_outlined,
+                                    ),
+                                  ],
+                                  onEdit: () => _openBatchForm(g),
+                                  onDelete: () => _deleteBatch(g),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 20),
-                                  onPressed: () async {
-                                    await widget.settings.api.deleteGroup(g.id);
-                                    _load();
-                                  },
+                                fields: [
+                                  ErpCardField(
+                                    label: 'Timing',
+                                    value: '${g.startTime} - ${g.endTime}',
+                                    icon: Icons.schedule_rounded,
+                                  ),
+                                  ErpCardField(
+                                    label: 'Trainer',
+                                    value: tr?.name ?? 'Unassigned',
+                                    icon: Icons.person_outline_rounded,
+                                  ),
+                                  ErpCardField(
+                                    label: 'Start Date',
+                                    value: '$startBs BS',
+                                    icon: Icons.event_outlined,
+                                  ),
+                                  ErpCardField(
+                                    label: 'Completion',
+                                    value: '$endBs BS',
+                                    icon: Icons.flag_outlined,
+                                  ),
+                                ],
+                                progress: ErpCardProgress(
+                                  label: 'Seat Occupancy',
+                                  trailingText: '$enrolled / $cap Trainees',
+                                  fraction: enrolled / cap,
+                                  tone: ErpTone.brand,
                                 ),
-                              ],
-                            ),
+                                actions: [
+                                  ErpCardAction(
+                                    label: 'Edit Batch',
+                                    icon: Icons.edit_outlined,
+                                    tone: ErpTone.info,
+                                    onTap: () => _openBatchForm(g),
+                                  ),
+                                  ErpCardAction(
+                                    label: 'Delete Batch',
+                                    icon: Icons.delete_outline_rounded,
+                                    tone: ErpTone.danger,
+                                    onTap: () => _deleteBatch(g),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
+
+                  // TAB 2: COURSES
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openCourseForm(),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add Course'),
                     ),
-                    body: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                      itemCount: _courses.length,
-                      itemBuilder: (_, i) {
-                        final c = _courses[i];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            title: Text(c.title,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            subtitle: Text(
-                                '${c.level} • ${c.durationValue} ${c.durationUnit} (${c.totalHours} hrs) • NPR ${nf.format(c.price)}'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit_rounded, size: 20),
-                                  onPressed: () => _openCourseForm(c),
+                    body: _courses.isEmpty
+                        ? ErpEmptyState(
+                            icon: Icons.menu_book_outlined,
+                            title: 'No CTEVT Courses Defined',
+                            subtitle:
+                                'Add vocational courses with CTEVT level, 390h hours, and fee structure.',
+                            actionLabel: 'Add Course',
+                            onAction: () => _openCourseForm(),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+                            itemCount: _courses.length,
+                            itemBuilder: (_, i) {
+                              final c = _courses[i];
+                              final batchCount = _groups
+                                  .where((g) => g.courseId == c.id)
+                                  .length;
+
+                              return ErpEntityCard(
+                                title: c.title,
+                                code: (c.courseCode != null &&
+                                        c.courseCode!.isNotEmpty)
+                                    ? c.courseCode
+                                    : c.level,
+                                subtitle:
+                                    '${c.durationValue} ${c.durationUnit}',
+                                statusLabel: 'NPR ${nf.format(c.price)}',
+                                tone: ErpTone.brand,
+                                avatarIcon: Icons.school_rounded,
+                                onTap: () => showErpDetailSheet(
+                                  context,
+                                  title: c.title,
+                                  code: c.courseCode ?? c.id,
+                                  subtitle: c.level,
+                                  statusLabel: c.status,
+                                  avatarIcon: Icons.school_rounded,
+                                  fields: [
+                                    ErpCardField(
+                                      label: 'CTEVT Level',
+                                      value: c.level,
+                                      icon: Icons.workspace_premium_outlined,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Duration',
+                                      value:
+                                          '${c.durationValue} ${c.durationUnit} (${c.totalHours}h)',
+                                      icon: Icons.timer_outlined,
+                                    ),
+                                    ErpCardField(
+                                      label: 'Standard Fee',
+                                      value: 'NPR ${nf.format(c.price)}',
+                                      icon: Icons.payments_outlined,
+                                      valueColor: const Color(0xFF059669),
+                                    ),
+                                    ErpCardField(
+                                      label: 'Linked Batches',
+                                      value: '$batchCount Batches',
+                                      icon: Icons.groups_outlined,
+                                    ),
+                                  ],
+                                  onEdit: () => _openCourseForm(c),
+                                  onDelete: () => _deleteCourse(c),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 20),
-                                  onPressed: () async {
-                                    await widget.settings.api
-                                        .deleteCourse(c.id);
-                                    _load();
-                                  },
-                                ),
-                              ],
-                            ),
+                                fields: [
+                                  ErpCardField(
+                                    label: 'Curriculum Hours',
+                                    value: '${c.totalHours} Hours',
+                                    icon: Icons.timer_outlined,
+                                  ),
+                                  ErpCardField(
+                                    label: 'CTEVT Level',
+                                    value: c.level,
+                                    icon: Icons.workspace_premium_outlined,
+                                  ),
+                                ],
+                                actions: [
+                                  ErpCardAction(
+                                    label: 'Edit Course',
+                                    icon: Icons.edit_outlined,
+                                    tone: ErpTone.info,
+                                    onTap: () => _openCourseForm(c),
+                                  ),
+                                  ErpCardAction(
+                                    label: 'Delete Course',
+                                    icon: Icons.delete_outline_rounded,
+                                    tone: ErpTone.danger,
+                                    onTap: () => _deleteCourse(c),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                 ],
               ),
@@ -812,71 +1068,75 @@ class _PaymentsPageState extends State<_PaymentsPage> {
             top: 18,
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Record Fee Payment',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              if (_students.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: studentId,
-                  decoration: const InputDecoration(labelText: 'Student'),
-                  items: _students
-                      .map((s) => DropdownMenuItem(
-                          value: s.id, child: Text('${s.name} (${s.tgid})')))
-                      .toList(),
-                  onChanged: (v) => setSheet(() => studentId = v),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Record Fee Payment',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                if (_students.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: studentId,
+                    decoration: const InputDecoration(labelText: 'Student'),
+                    items: _students
+                        .map((s) => DropdownMenuItem(
+                            value: s.id, child: Text('${s.name} (${s.tgid})')))
+                        .toList(),
+                    onChanged: (v) => setSheet(() => studentId = v),
+                  ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: amountCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'Amount Paid (NPR) *'),
                 ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'Amount Paid (NPR) *'),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: method,
-                decoration: const InputDecoration(labelText: 'Method'),
-                items: ['Cash', 'eSewa / Fonepay', 'Bank Transfer', 'Cheque']
-                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                    .toList(),
-                onChanged: (v) => setSheet(() => method = v ?? 'Cash'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: remarksCtrl,
-                decoration: const InputDecoration(labelText: 'Remarks'),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        final amt = double.tryParse(amountCtrl.text.trim()) ?? 0;
-                        if (amt <= 0) return;
-                        setSheet(() => saving = true);
-                        final now = DateTime.now();
-                        final p = PaymentModel(
-                          id: 'PAY-${now.millisecondsSinceEpoch}',
-                          receiptNo:
-                              'RCP-${now.millisecondsSinceEpoch % 100000}',
-                          studentId: studentId,
-                          amount: amt,
-                          netAmount: amt,
-                          paymentDate: now.toIso8601String().substring(0, 10),
-                          paymentMethod: method,
-                          remarks: remarksCtrl.text.trim(),
-                        );
-                        await widget.settings.api.addPayment(p);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        _load();
-                      },
-                child: Text(saving ? 'Saving...' : 'Save Receipt'),
-              ),
-            ],
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: method,
+                  decoration: const InputDecoration(labelText: 'Method'),
+                  items: ['Cash', 'eSewa / Fonepay', 'Bank Transfer', 'Cheque']
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      .toList(),
+                  onChanged: (v) => setSheet(() => method = v ?? 'Cash'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: remarksCtrl,
+                  decoration: const InputDecoration(labelText: 'Remarks'),
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final amt =
+                              double.tryParse(amountCtrl.text.trim()) ?? 0;
+                          if (amt <= 0) return;
+                          setSheet(() => saving = true);
+                          final now = DateTime.now();
+                          final p = PaymentModel(
+                            id: 'PAY-${now.millisecondsSinceEpoch}',
+                            receiptNo:
+                                'RCP-${now.millisecondsSinceEpoch % 100000}',
+                            studentId: studentId,
+                            amount: amt,
+                            netAmount: amt,
+                            paymentDate: now.toIso8601String().substring(0, 10),
+                            paymentMethod: method,
+                            remarks: remarksCtrl.text.trim(),
+                          );
+                          await widget.settings.api.addPayment(p);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          _load();
+                        },
+                  child: Text(saving ? 'Saving...' : 'Save Receipt'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -886,53 +1146,144 @@ class _PaymentsPageState extends State<_PaymentsPage> {
   @override
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
+    final total = _payments.fold<double>(0, (s, p) => s + p.netAmount);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee Payments & Ledger')),
+      appBar: AppBar(
+        title: Text('Fee Receipts (${_payments.length})'),
+        actions: [
+          IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addPayment,
         icon: const Icon(Icons.add_card_rounded),
         label: const Text('Collect Fee'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-              itemCount: _payments.length,
-              itemBuilder: (_, i) {
-                final p = _payments[i];
-                final st =
-                    _students.where((s) => s.id == p.studentId).firstOrNull;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(st?.name ?? p.receiptNo,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(
-                        '${p.receiptNo} • ${p.paymentMethod} • ${NepaliDateHelper.toBsShort(p.paymentDate)} BS'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('NPR ${nf.format(p.netAmount)}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF059669))),
-                        if (st != null && st.phone.isNotEmpty)
-                          IconButton(
-                            tooltip: 'Share Receipt on WhatsApp',
-                            icon: const Icon(Icons.chat_rounded,
-                                color: Color(0xFF16A34A), size: 20),
-                            onPressed: () => QuickActions.whatsApp(
-                              st.phone,
-                              message:
-                                  'Global Era Technical School Fee Receipt\nReceipt No: ${p.receiptNo}\nStudent: ${st.name} (${st.tgid})\nAmount Paid: NPR ${nf.format(p.netAmount)}\nMethod: ${p.paymentMethod}\nDate: ${NepaliDateHelper.toBsShort(p.paymentDate)} BS\nThank you!',
+      body: Column(
+        children: [
+          ErpKpiStrip(
+            items: [
+              ErpKpiItem(
+                label: 'Receipts',
+                value: '${_payments.length}',
+                icon: Icons.receipt_long_rounded,
+                tone: ErpTone.brand,
+              ),
+              ErpKpiItem(
+                label: 'Collected',
+                value: 'NPR ${nf.format(total)}',
+                icon: Icons.payments_rounded,
+                tone: ErpTone.success,
+              ),
+            ],
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _payments.isEmpty
+                    ? ErpEmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No Fee Receipts Yet',
+                        subtitle:
+                            'Collect trainee fee installments and share verified receipts.',
+                        actionLabel: 'Collect Fee',
+                        onAction: _addPayment,
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
+                        itemCount: _payments.length,
+                        itemBuilder: (_, i) {
+                          final p = _payments[i];
+                          final st = _students
+                              .where((s) => s.id == p.studentId)
+                              .firstOrNull;
+                          final bs =
+                              NepaliDateHelper.toBsShort(p.paymentDate);
+                          return ErpEntityCard(
+                            title: st?.name ?? 'Trainee Receipt',
+                            code: p.receiptNo,
+                            subtitle: st?.tgid,
+                            statusLabel: 'NPR ${nf.format(p.netAmount)}',
+                            tone: ErpTone.success,
+                            avatarIcon: Icons.receipt_long_rounded,
+                            onTap: () => showErpDetailSheet(
+                              context,
+                              title: st?.name ?? p.receiptNo,
+                              code: p.receiptNo,
+                              subtitle: st?.tgid,
+                              statusLabel: 'Paid ✓',
+                              tone: ErpTone.success,
+                              avatarIcon: Icons.receipt_long_rounded,
+                              fields: [
+                                ErpCardField(
+                                  label: 'Net Paid',
+                                  value: 'NPR ${nf.format(p.netAmount)}',
+                                  icon: Icons.payments_outlined,
+                                  valueColor: const Color(0xFF059669),
+                                ),
+                                ErpCardField(
+                                  label: 'Payment Mode',
+                                  value: p.paymentMethod,
+                                  icon: Icons.account_balance_wallet_outlined,
+                                ),
+                                ErpCardField(
+                                  label: 'Receipt Date',
+                                  value: '$bs BS (${p.paymentDate})',
+                                  icon: Icons.event_outlined,
+                                  fullWidth: true,
+                                ),
+                              ],
+                              sections: [
+                                if (p.remarks != null &&
+                                    p.remarks!.trim().isNotEmpty)
+                                  ErpDetailSection(
+                                    title: 'Receipt Remarks',
+                                    content: p.remarks!,
+                                  ),
+                              ],
+                              onWhatsApp: (st != null && st.phone.isNotEmpty)
+                                  ? () => QuickActions.whatsApp(
+                                        st.phone,
+                                        message:
+                                            'Global Era Technical School Fee Receipt\nReceipt No: ${p.receiptNo}\nStudent: ${st.name} (${st.tgid})\nAmount Paid: NPR ${nf.format(p.netAmount)}\nMethod: ${p.paymentMethod}\nDate: $bs BS\nThank you!',
+                                      )
+                                  : null,
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+                            fields: [
+                              ErpCardField(
+                                label: 'Method',
+                                value: p.paymentMethod,
+                                icon: Icons.account_balance_wallet_outlined,
+                              ),
+                              ErpCardField(
+                                label: 'Receipt Date',
+                                value: '$bs BS',
+                                icon: Icons.event_outlined,
+                              ),
+                            ],
+                            actions: [
+                              if (st != null && st.phone.isNotEmpty)
+                                ErpCardAction(
+                                  label: 'Share Receipt on WhatsApp',
+                                  icon: Icons.chat_rounded,
+                                  tone: ErpTone.teal,
+                                  onTap: () => QuickActions.whatsApp(
+                                    st.phone,
+                                    message:
+                                        'Global Era Technical School Fee Receipt\nReceipt No: ${p.receiptNo}\nStudent: ${st.name} (${st.tgid})\nAmount Paid: NPR ${nf.format(p.netAmount)}\nMethod: ${p.paymentMethod}\nDate: $bs BS\nThank you!',
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -949,6 +1300,7 @@ class _CertificatesPage extends StatelessWidget {
         future: Future.wait([
           settings.api.fetchCertificates(),
           settings.api.fetchStudents(),
+          settings.api.fetchCourses(),
         ]),
         builder: (_, snap) {
           if (!snap.hasData) {
@@ -956,6 +1308,15 @@ class _CertificatesPage extends StatelessWidget {
           }
           final certs = snap.data![0] as List<CertificateModel>;
           final students = snap.data![1] as List<StudentModel>;
+          final courses = snap.data![2] as List<CourseModel>;
+          if (certs.isEmpty) {
+            return const ErpEmptyState(
+              icon: Icons.workspace_premium_outlined,
+              title: 'No Certificates Issued Yet',
+              subtitle:
+                  'Certificates issued from the Web Certificate Studio sync here automatically.',
+            );
+          }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: certs.length,
@@ -963,17 +1324,54 @@ class _CertificatesPage extends StatelessWidget {
               final c = certs[i];
               final st =
                   students.where((s) => s.id == c.studentId).firstOrNull;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(Icons.workspace_premium_rounded,
-                      color: Color(0xFFD97706)),
-                  title: Text(st?.name ?? c.certificateNo,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                      '${c.certificateNo} • Issued ${NepaliDateHelper.toBsShort(c.issueDate)} BS'),
-                  trailing: Chip(label: Text(c.status)),
+              final cr = courses.where((x) => x.id == c.courseId).firstOrNull;
+              final bs = NepaliDateHelper.toBsShort(c.issueDate);
+              return ErpEntityCard(
+                title: st?.name ?? c.certificateNo,
+                code: c.certificateNo,
+                subtitle: cr?.title,
+                statusLabel: c.status,
+                tone: ErpTone.warning,
+                avatarIcon: Icons.workspace_premium_rounded,
+                onTap: () => showErpDetailSheet(
+                  context,
+                  title: st?.name ?? c.certificateNo,
+                  code: c.certificateNo,
+                  subtitle: cr?.title,
+                  statusLabel: c.status,
+                  tone: ErpTone.warning,
+                  avatarIcon: Icons.workspace_premium_rounded,
+                  fields: [
+                    ErpCardField(
+                      label: 'Certificate No',
+                      value: c.certificateNo,
+                      icon: Icons.verified_outlined,
+                    ),
+                    ErpCardField(
+                      label: 'Grade / Division',
+                      value: c.gradeDivision,
+                      icon: Icons.military_tech_outlined,
+                    ),
+                    ErpCardField(
+                      label: 'Issue Date',
+                      value: '$bs BS (${c.issueDate})',
+                      icon: Icons.event_outlined,
+                      fullWidth: true,
+                    ),
+                  ],
                 ),
+                fields: [
+                  ErpCardField(
+                    label: 'Issued On',
+                    value: '$bs BS',
+                    icon: Icons.event_outlined,
+                  ),
+                  ErpCardField(
+                    label: 'Grade',
+                    value: c.gradeDivision,
+                    icon: Icons.military_tech_outlined,
+                  ),
+                ],
               );
             },
           );
@@ -1011,10 +1409,11 @@ class _TrainersPageState extends State<_TrainersPage> {
     });
   }
 
-  Future<void> _addTrainer() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final specCtrl = TextEditingController();
+  Future<void> _openTrainerForm([TrainerModel? existing]) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final specCtrl =
+        TextEditingController(text: existing?.specialization ?? '');
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1025,45 +1424,52 @@ class _TrainersPageState extends State<_TrainersPage> {
           top: 18,
           bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Add Certified Trainer',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name *')),
-            const SizedBox(height: 10),
-            TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Phone *')),
-            const SizedBox(height: 10),
-            TextField(
-                controller: specCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Specialization / Trade')),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty ||
-                    phoneCtrl.text.trim().isEmpty) {
-                  return;
-                }
-                await widget.settings.api.upsertTrainer(TrainerModel(
-                  id: 'TRN-${DateTime.now().millisecondsSinceEpoch}',
-                  name: nameCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  specialization: specCtrl.text.trim(),
-                ));
-                if (ctx.mounted) Navigator.pop(ctx);
-                _load();
-              },
-              child: const Text('Save Trainer'),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                  existing == null
+                      ? 'Add Certified Trainer'
+                      : 'Edit Certified Trainer',
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Full Name *')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Phone *')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: specCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Specialization / Trade')),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () async {
+                  if (nameCtrl.text.trim().isEmpty ||
+                      phoneCtrl.text.trim().isEmpty) {
+                    return;
+                  }
+                  await widget.settings.api.upsertTrainer(TrainerModel(
+                    id: existing?.id ??
+                        'TRN-${DateTime.now().millisecondsSinceEpoch}',
+                    name: nameCtrl.text.trim(),
+                    phone: phoneCtrl.text.trim(),
+                    specialization: specCtrl.text.trim(),
+                  ));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _load();
+                },
+                child: const Text('Save Trainer'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1072,47 +1478,90 @@ class _TrainersPageState extends State<_TrainersPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Trainers Directory')),
+      appBar: AppBar(title: Text('Trainers Directory (${_trainers.length})')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addTrainer,
+        onPressed: () => _openTrainerForm(),
         icon: const Icon(Icons.person_add_rounded),
         label: const Text('Add Trainer'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-              itemCount: _trainers.length,
-              itemBuilder: (_, i) {
-                final t = _trainers[i];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                        child: Text(t.name.isNotEmpty ? t.name[0] : 'T')),
-                    title: Text(t.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(
-                        '${t.specialization ?? 'Instructor'} • ${t.phone}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.call_rounded,
-                              color: Colors.green),
-                          onPressed: () => QuickActions.call(t.phone),
+          : _trainers.isEmpty
+              ? ErpEmptyState(
+                  icon: Icons.badge_outlined,
+                  title: 'No Trainers Added Yet',
+                  subtitle: 'Register CTEVT-certified trainers and instructors.',
+                  actionLabel: 'Add Trainer',
+                  onAction: () => _openTrainerForm(),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+                  itemCount: _trainers.length,
+                  itemBuilder: (_, i) {
+                    final t = _trainers[i];
+                    return ErpEntityCard(
+                      title: t.name,
+                      subtitle: t.specialization ?? 'Vocational Instructor',
+                      statusLabel: t.status,
+                      tone: ErpTone.purple,
+                      onTap: () => showErpDetailSheet(
+                        context,
+                        title: t.name,
+                        code: t.id,
+                        subtitle: t.specialization ?? 'Certified Instructor',
+                        statusLabel: t.status,
+                        tone: ErpTone.purple,
+                        fields: [
+                          ErpCardField(
+                            label: 'Mobile',
+                            value: t.phone,
+                            icon: Icons.phone_outlined,
+                          ),
+                          ErpCardField(
+                            label: 'Specialization',
+                            value: t.specialization ?? 'Vocational Trade',
+                            icon: Icons.workspace_premium_outlined,
+                          ),
+                        ],
+                        onEdit: () => _openTrainerForm(t),
+                        onCall: () => QuickActions.call(t.phone),
+                        onWhatsApp: () => QuickActions.whatsApp(t.phone),
+                      ),
+                      fields: [
+                        ErpCardField(
+                          label: 'Mobile',
+                          value: t.phone,
+                          icon: Icons.phone_outlined,
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.chat_rounded,
-                              color: Color(0xFF16A34A)),
-                          onPressed: () => QuickActions.whatsApp(t.phone),
+                        ErpCardField(
+                          label: 'Trade',
+                          value: t.specialization ?? 'Instructor',
+                          icon: Icons.school_outlined,
                         ),
                       ],
-                    ),
-                  ),
-                );
-              },
-            ),
+                      actions: [
+                        ErpCardAction(
+                          label: 'Call Trainer',
+                          icon: Icons.call_rounded,
+                          tone: ErpTone.success,
+                          onTap: () => QuickActions.call(t.phone),
+                        ),
+                        ErpCardAction(
+                          label: 'WhatsApp Trainer',
+                          icon: Icons.chat_rounded,
+                          tone: ErpTone.teal,
+                          onTap: () => QuickActions.whatsApp(t.phone),
+                        ),
+                        ErpCardAction(
+                          label: 'Edit Trainer',
+                          icon: Icons.edit_outlined,
+                          tone: ErpTone.info,
+                          onTap: () => _openTrainerForm(t),
+                        ),
+                      ],
+                    );
+                  },
+                ),
     );
   }
 }

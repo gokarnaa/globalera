@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
+import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_entity_card.dart';
 import 'admin_modules_screen.dart';
 import 'map_screen.dart';
 import 'settings_screen.dart';
@@ -98,6 +101,11 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
           ? null
           : courses.where((c) => c.id == group!.courseId).firstOrNull;
 
+      final courseSyllabi = (course == null
+              ? syllabi
+              : syllabi.where((s) => s.courseId == course.id).toList())
+        ..sort((a, b) => a.unitNo.compareTo(b.unitNo));
+
       if (!mounted) return;
       setState(() {
         _me = me;
@@ -113,9 +121,7 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         _notices = notices
             .where((n) => n.targetRole == 'ALL' || n.targetRole == 'STUDENT')
             .toList();
-        _mySyllabi = course == null
-            ? syllabi
-            : syllabi.where((s) => s.courseId == course.id).toList();
+        _mySyllabi = courseSyllabi;
         _myEvaluations = me == null
             ? []
             : evals.where((e) => e.studentId == me!.id).toList();
@@ -145,139 +151,141 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
   Widget build(BuildContext context) {
     final session = widget.settings.session!;
     final nf = NumberFormat('#,##0');
-    final cs = Theme.of(context).colorScheme;
+    final c = ErpColors.of(context);
     final attPct = _attendancePercent;
 
     Widget body;
     if (_tab == 4) {
-      // Tab 4: Student More Hub (Holidays, Notices, Campus Map, Helpdesk, Settings)
+      // Tab 4: Student More Hub
       body = ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Institute Helpdesk (Prabidhik School)',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                  const SizedBox(height: 4),
-                  const Text('Jorpati, Gokarneshwor, Kathmandu • $_institutePhone'),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => QuickActions.call(_institutePhone),
-                          icon: const Icon(Icons.call_rounded, size: 18),
-                          label: const Text('Call Office'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => QuickActions.whatsApp(
-                            _institutePhone,
-                            message:
-                                'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I need help regarding my training.',
-                          ),
-                          icon: const Icon(Icons.chat_rounded, size: 18),
-                          label: const Text('WhatsApp'),
-                        ),
-                      ),
-                    ],
+          ErpEntityCard(
+            title: 'Prabidhik School Helpdesk',
+            code: _institutePhone,
+            subtitle: 'Jorpati, Gokarneshwor, Kathmandu',
+            statusLabel: 'Support',
+            tone: ErpTone.brand,
+            avatarIcon: Icons.support_agent_rounded,
+            actions: [
+              ErpCardAction(
+                label: 'Call Institute Office',
+                icon: Icons.call_rounded,
+                tone: ErpTone.success,
+                onTap: () => QuickActions.call(_institutePhone),
+              ),
+              ErpCardAction(
+                label: 'WhatsApp Helpdesk',
+                icon: Icons.chat_rounded,
+                tone: ErpTone.teal,
+                onTap: () => QuickActions.whatsApp(
+                  _institutePhone,
+                  message:
+                      'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I need help regarding my training.',
+                ),
+              ),
+            ],
+          ),
+          for (final item in [
+            (
+              'Academic Calendar & Holidays',
+              'View dual BS+AD institute holidays',
+              Icons.event_busy_rounded,
+              ErpTone.warning,
+              () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => HolidaysScreen(
+                              settings: widget.settings,
+                              readOnly: true,
+                            )),
                   ),
-                ],
-              ),
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: const Icon(Icons.event_busy_rounded,
-                  color: Color(0xFFD97706)),
-              title: const Text('Academic Calendar & Holidays',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('View BS+AD institute holidays'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => HolidaysScreen(
-                          settings: widget.settings,
-                          readOnly: true,
-                        )),
-              ),
+            (
+              'Notice Board',
+              'All official announcements',
+              Icons.campaign_rounded,
+              ErpTone.info,
+              () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => NoticesScreen(
+                              settings: widget.settings,
+                              readOnly: true,
+                            )),
+                  ),
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: const Icon(Icons.campaign_rounded,
-                  color: Color(0xFFEA580C)),
-              title: const Text('Notice Board',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('All official announcements'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => NoticesScreen(
-                          settings: widget.settings,
-                          readOnly: true,
-                        )),
-              ),
+            (
+              'Campus & OJT Map',
+              'Directions & partner OJT locations',
+              Icons.map_rounded,
+              ErpTone.teal,
+              () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MapScreen()),
+                  ),
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading:
-                  const Icon(Icons.map_rounded, color: Color(0xFF0D9488)),
-              title: const Text('Campus & OJT Map',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Directions & OJT locations'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MapScreen()),
-              ),
+            (
+              'Settings, Themes, PIN & Logout',
+              '4 Themes, Security PIN & OTA Update',
+              Icons.settings_rounded,
+              ErpTone.neutral,
+              () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            SettingsScreen(settings: widget.settings)),
+                  ),
             ),
-          ),
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              leading: const Icon(Icons.settings_rounded),
-              title: const Text('Settings, Themes, PIN & Logout',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => SettingsScreen(settings: widget.settings)),
-              ),
+          ])
+            Builder(
+              builder: (_) {
+                final p = c.tone(item.$4);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: c.cardBg,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: c.borderSubtle),
+                  ),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13)),
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: p.softBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Icon(item.$3, color: p.fg, size: 20),
+                    ),
+                    title: Text(item.$1,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            color: c.textPrimary)),
+                    subtitle: Text(item.$2,
+                        style: TextStyle(fontSize: 12.2, color: c.textMuted)),
+                    trailing:
+                        Icon(Icons.chevron_right_rounded, color: c.textMuted),
+                    onTap: item.$5,
+                  ),
+                );
+              },
             ),
-          ),
         ],
       );
     } else if (_loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
-        ),
+      body = ErpEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'Could Not Load Student Portal',
+        subtitle: _error!,
+        actionLabel: 'Retry',
+        onAction: _load,
       );
     } else if (_tab == 0) {
       body = RefreshIndicator(
@@ -285,18 +293,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Digital Student ID Card
+            // Executive Navy Digital Student ID Card (Intentional Identity Card)
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0F2E5A), Color(0xFF1E3A8A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(18),
+                color: const Color(0xFF0F2E5A),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.65),
                     width: 1.5),
               ),
               child: Column(
@@ -308,14 +312,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                       const Text(
                         'GLOBAL ERA TECHNICAL SCHOOL',
                         style: TextStyle(
-                            color: Colors.amberAccent,
+                            color: Color(0xFFFCD34D),
                             fontWeight: FontWeight.w800,
                             fontSize: 11,
-                            letterSpacing: 0.7),
+                            letterSpacing: 0.6),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                            horizontal: 8, vertical: 2.5),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(8),
@@ -352,97 +356,84 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Attendance',
-                              style: TextStyle(fontSize: 12)),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${attPct.toStringAsFixed(0)}%',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 18,
-                              color: attPct >= 80
-                                  ? const Color(0xFF059669)
-                                  : Colors.redAccent,
-                            ),
-                          ),
-                          Text('${_myAttendance.length} days logged',
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ),
+            const SizedBox(height: 12),
+            ErpKpiStrip(
+              padding: EdgeInsets.zero,
+              items: [
+                ErpKpiItem(
+                  label: 'Attendance',
+                  value: '${attPct.toStringAsFixed(0)}%',
+                  icon: Icons.fact_check_rounded,
+                  tone: attPct >= 80 ? ErpTone.success : ErpTone.danger,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Fee Due', style: TextStyle(fontSize: 12)),
-                          const SizedBox(height: 4),
-                          Text(
-                            'NPR ${nf.format(_me?.feeDue ?? 0)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 18,
-                              color: (_me?.feeDue ?? 0) > 0
-                                  ? Colors.redAccent
-                                  : const Color(0xFF059669),
-                            ),
-                          ),
-                          Text('Paid: NPR ${nf.format(_me?.feePaid ?? 0)}',
-                              style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ),
+                ErpKpiItem(
+                  label: 'Fee Due',
+                  value: (_me?.feeDue ?? 0) > 0
+                      ? 'NPR ${nf.format(_me?.feeDue ?? 0)}'
+                      : 'Cleared ✓',
+                  icon: Icons.payments_rounded,
+                  tone: (_me?.feeDue ?? 0) > 0
+                      ? ErpTone.warning
+                      : ErpTone.success,
                 ),
               ],
             ),
             if (_myGroup != null) ...[
-              const SizedBox(height: 10),
-              Card(
-                child: ListTile(
-                  leading: Icon(Icons.groups_rounded, color: cs.primary),
-                  title: Text(
-                      'Batch ${_myGroup!.groupCode} • Shift ${_myGroup!.shift}',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                      '${_myGroup!.startTime} - ${_myGroup!.endTime} • Start ${NepaliDateHelper.toBsShort(_myGroup!.startDate)} BS'),
-                ),
+              const SizedBox(height: 12),
+              ErpEntityCard(
+                title: _myCourse?.title ?? _myGroup!.groupCode,
+                code: _myGroup!.groupCode,
+                subtitle: 'Shift ${_myGroup!.shift}',
+                statusLabel: _myGroup!.status,
+                avatarIcon: Icons.groups_rounded,
+                fields: [
+                  ErpCardField(
+                    label: 'Class Timing',
+                    value: '${_myGroup!.startTime} - ${_myGroup!.endTime}',
+                    icon: Icons.schedule_rounded,
+                  ),
+                  ErpCardField(
+                    label: 'Start Date',
+                    value:
+                        '${NepaliDateHelper.toBsShort(_myGroup!.startDate)} BS',
+                    icon: Icons.event_outlined,
+                  ),
+                ],
               ),
             ],
             if (_notices.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('Latest Notices',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('Latest Official Notices',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: c.textPrimary)),
               const SizedBox(height: 8),
-              ..._notices.take(3).map((n) => Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: Icon(Icons.campaign_rounded,
-                          color:
-                              n.isUrgent ? Colors.redAccent : Colors.amber[800]),
-                      title: Text(n.title,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(n.content),
-                    ),
-                  )),
+              ..._notices.take(3).map((n) {
+                final bs = NepaliDateHelper.toBsShort(n.publishDate);
+                return ErpEntityCard(
+                  title: n.title,
+                  subtitle: '$bs BS',
+                  statusLabel: n.isUrgent ? 'Urgent' : 'Notice',
+                  tone: n.isUrgent ? ErpTone.danger : ErpTone.warning,
+                  avatarIcon: Icons.campaign_rounded,
+                  previewText: n.content,
+                  onTap: () => showErpDetailSheet(
+                    context,
+                    title: n.title,
+                    subtitle: 'Published $bs BS (${n.publishDate})',
+                    statusLabel: n.isUrgent ? 'Urgent' : 'Notice',
+                    tone: n.isUrgent ? ErpTone.danger : ErpTone.warning,
+                    avatarIcon: Icons.campaign_rounded,
+                    sections: [
+                      ErpDetailSection(
+                        title: 'Announcement Details',
+                        content: n.content,
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ],
           ],
         ),
@@ -454,69 +445,45 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('CTEVT Attendance Progress',
-                            style: TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${attPct.toStringAsFixed(1)}%',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                color: attPct >= 80
-                                    ? const Color(0xFF059669)
-                                    : Colors.redAccent)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: (attPct / 100).clamp(0.0, 1.0),
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      attPct >= 80
-                          ? 'Eligible for CTEVT Certificate (≥ 80% met)'
-                          : 'Minimum 80% attendance is required for certificate.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+            ErpEntityCard(
+              title: 'CTEVT 80% Attendance Requirement',
+              statusLabel: '${attPct.toStringAsFixed(1)}%',
+              tone: attPct >= 80 ? ErpTone.success : ErpTone.warning,
+              avatarIcon: Icons.fact_check_rounded,
+              fields: [
+                ErpCardField(
+                  label: 'Logged Days',
+                  value: '${_myAttendance.length} Days',
+                  icon: Icons.calendar_month_outlined,
                 ),
+                ErpCardField(
+                  label: 'Eligibility',
+                  value: attPct >= 80 ? 'Eligible ✓' : 'Below 80%',
+                  icon: Icons.verified_outlined,
+                ),
+              ],
+              progress: ErpCardProgress(
+                label: 'Attendance Progress',
+                trailingText: '${attPct.toStringAsFixed(1)}%',
+                fraction: attPct / 100,
+                tone: attPct >= 80 ? ErpTone.success : ErpTone.warning,
               ),
             ),
-            const SizedBox(height: 10),
             if (_myAttendance.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: Text('No attendance records yet.')),
+              const ErpEmptyState(
+                icon: Icons.fact_check_outlined,
+                title: 'No Attendance Records Yet',
+                subtitle:
+                    'Daily attendance marked by trainer or biometric scanner appears here.',
               )
             else
               ..._myAttendance.map((a) {
-                final color = a.status == 'present'
-                    ? const Color(0xFF059669)
-                    : a.status == 'late'
-                        ? Colors.orange
-                        : Colors.redAccent;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  child: ListTile(
-                    title: Text(
-                        '${NepaliDateHelper.toBsShort(a.date)} BS (${a.date})',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    trailing: Chip(
-                      label: Text(a.status.toUpperCase(),
-                          style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11)),
-                    ),
-                  ),
+                final bs = NepaliDateHelper.toBsShort(a.date);
+                return ErpEntityCard(
+                  title: '$bs BS',
+                  subtitle: '${a.date} AD',
+                  statusLabel: a.status.toUpperCase(),
+                  avatarIcon: Icons.event_available_rounded,
                 );
               }),
           ],
@@ -527,37 +494,41 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
       body = RefreshIndicator(
         onRefresh: _load,
         child: _myPayments.isEmpty
-            ? ListView(
-                children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('No fee receipts recorded yet.')),
-                ],
+            ? const ErpEmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No Fee Receipts Recorded Yet',
+                subtitle: 'Official fee payment receipts appear here.',
               )
             : ListView.builder(
                 padding: const EdgeInsets.all(16),
                 itemCount: _myPayments.length,
                 itemBuilder: (_, i) {
                   final p = _myPayments[i];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      leading: const Icon(Icons.receipt_long_rounded,
-                          color: Color(0xFF059669)),
-                      title: Text(p.receiptNo,
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text(
-                          '${p.paymentMethod} • ${NepaliDateHelper.toBsShort(p.paymentDate)} BS'),
-                      trailing: Text('NPR ${nf.format(p.netAmount)}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF059669))),
-                    ),
+                  final bs = NepaliDateHelper.toBsShort(p.paymentDate);
+                  return ErpEntityCard(
+                    title: 'Fee Installment Receipt',
+                    code: p.receiptNo,
+                    statusLabel: 'NPR ${nf.format(p.netAmount)}',
+                    tone: ErpTone.success,
+                    avatarIcon: Icons.receipt_long_rounded,
+                    fields: [
+                      ErpCardField(
+                        label: 'Payment Date',
+                        value: '$bs BS',
+                        icon: Icons.event_outlined,
+                      ),
+                      ErpCardField(
+                        label: 'Method',
+                        value: p.paymentMethod,
+                        icon: Icons.payments_outlined,
+                      ),
+                    ],
                   );
                 },
               ),
       );
     } else {
-      // TAB 3: ACADEMICS, CERTIFICATES, OJT & JOBS
+      // TAB 3: LEARNING (Syllabus Mastery, Certificates, OJT & Open Jobs)
       body = DefaultTabController(
         length: 3,
         child: Column(
@@ -572,9 +543,14 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
             Expanded(
               child: TabBarView(
                 children: [
-                  // Sub-tab 1: Syllabus & Competency Mastery
+                  // Sub-tab 1: Syllabus & Competency Mastery (Tap for full 360° Learning Outcomes!)
                   _mySyllabi.isEmpty
-                      ? const Center(child: Text('No syllabus units yet.'))
+                      ? const ErpEmptyState(
+                          icon: Icons.menu_book_outlined,
+                          title: 'No Syllabus Units Available',
+                          subtitle:
+                              'Curriculum units for your course appear here.',
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: _mySyllabi.length,
@@ -584,64 +560,115 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                                 .where((e) => e.syllabusId == s.id)
                                 .firstOrNull;
                             final mastered = ev?.mastered == true;
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: mastered
-                                      ? const Color(0xFFDCFCE7)
-                                      : null,
-                                  child: Text('U${s.unitNo}',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          color: mastered
-                                              ? const Color(0xFF15803D)
-                                              : null)),
-                                ),
-                                title: Text(s.title,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: Text(
-                                    'Theory ${s.theoryHours}h + Practical ${s.practicalHours}h (${s.totalHours}h)'),
-                                trailing: Chip(
-                                  label: Text(
-                                    mastered ? 'Mastered' : 'Learning',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: mastered
-                                          ? const Color(0xFF15803D)
-                                          : const Color(0xFF475569),
-                                    ),
+                            final tot = s.totalHours > 0
+                                ? s.totalHours
+                                : (s.theoryHours + s.practicalHours);
+
+                            return ErpEntityCard(
+                              title: s.title,
+                              code: 'UNIT-${s.unitNo}',
+                              statusLabel: mastered ? 'Mastered' : 'Learning',
+                              tone:
+                                  mastered ? ErpTone.success : ErpTone.info,
+                              avatarText: 'U${s.unitNo}',
+                              onTap: () => showErpDetailSheet(
+                                context,
+                                title: s.title,
+                                code: 'UNIT-${s.unitNo}',
+                                statusLabel:
+                                    mastered ? 'Mastered ✓' : 'In Progress',
+                                tone: mastered ? ErpTone.success : ErpTone.info,
+                                avatarText: 'U${s.unitNo}',
+                                fields: [
+                                  ErpCardField(
+                                    label: 'Theory Hours',
+                                    value: '${s.theoryHours}h',
+                                    icon: Icons.menu_book_outlined,
                                   ),
-                                ),
+                                  ErpCardField(
+                                    label: 'Practical Hours',
+                                    value: '${s.practicalHours}h',
+                                    icon: Icons
+                                        .precision_manufacturing_outlined,
+                                  ),
+                                ],
+                                sections: [
+                                  if (s.learningOutcome != null &&
+                                      s.learningOutcome!.trim().isNotEmpty)
+                                    ErpDetailSection(
+                                      title: 'Learning Outcomes',
+                                      content: s.learningOutcome!,
+                                      icon: Icons.lightbulb_outline_rounded,
+                                    ),
+                                  if (s.toolsAndMaterials != null &&
+                                      s.toolsAndMaterials!.trim().isNotEmpty)
+                                    ErpDetailSection(
+                                      title: 'Tools & Materials',
+                                      content: s.toolsAndMaterials!,
+                                      icon: Icons.handyman_outlined,
+                                      tone: ErpTone.teal,
+                                    ),
+                                  if (ev?.trainerPlan != null &&
+                                      ev!.trainerPlan!.trim().isNotEmpty)
+                                    ErpDetailSection(
+                                      title: 'Trainer Feedback & Action Plan',
+                                      content: ev.trainerPlan!,
+                                      icon: Icons.psychology_outlined,
+                                      tone: ErpTone.purple,
+                                    ),
+                                ],
                               ),
+                              fields: [
+                                ErpCardField(
+                                  label: 'Theory',
+                                  value: '${s.theoryHours} Hours',
+                                  icon: Icons.menu_book_outlined,
+                                ),
+                                ErpCardField(
+                                  label: 'Practical',
+                                  value: '${s.practicalHours} Hours ($tot h)',
+                                  icon:
+                                      Icons.precision_manufacturing_outlined,
+                                ),
+                              ],
+                              previewText: s.learningOutcome,
                             );
                           },
                         ),
 
                   // Sub-tab 2: Issued Certificates
                   _myCertificates.isEmpty
-                      ? const Center(
-                          child: Text('No certificate issued yet.'))
+                      ? const ErpEmptyState(
+                          icon: Icons.workspace_premium_outlined,
+                          title: 'No Certificate Issued Yet',
+                          subtitle:
+                              'Complete 80% attendance, competency mastery, and fee clearance to receive your certificate.',
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: _myCertificates.length,
                           itemBuilder: (_, i) {
-                            final c = _myCertificates[i];
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: const Icon(
-                                    Icons.workspace_premium_rounded,
-                                    color: Color(0xFFD97706)),
-                                title: Text(c.certificateNo,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800)),
-                                subtitle: Text(
-                                    'Issued: ${NepaliDateHelper.toBsShort(c.issueDate)} BS • ${c.gradeDivision}'),
-                                trailing: Chip(label: Text(c.status)),
-                              ),
+                            final cert = _myCertificates[i];
+                            final bs =
+                                NepaliDateHelper.toBsShort(cert.issueDate);
+                            return ErpEntityCard(
+                              title: _myCourse?.title ?? 'CTEVT Certificate',
+                              code: cert.certificateNo,
+                              statusLabel: cert.status,
+                              tone: ErpTone.warning,
+                              avatarIcon: Icons.workspace_premium_rounded,
+                              fields: [
+                                ErpCardField(
+                                  label: 'Issue Date',
+                                  value: '$bs BS',
+                                  icon: Icons.event_outlined,
+                                ),
+                                ErpCardField(
+                                  label: 'Grade',
+                                  value: cert.gradeDivision,
+                                  icon: Icons.military_tech_outlined,
+                                ),
+                              ],
                             );
                           },
                         ),
@@ -651,68 +678,86 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       Text('My OJT Placement (${_myOjts.length})',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: c.textPrimary)),
+                      const SizedBox(height: 8),
                       if (_myOjts.isEmpty)
-                        const Card(
-                          child: ListTile(
-                              title: Text('No OJT assigned yet.')),
+                        const ErpEntityCard(
+                          title: 'No OJT Assigned Yet',
+                          subtitle:
+                              'Assigned after classroom completion & 2nd fee installment clearance.',
+                          statusLabel: 'Upcoming',
+                          tone: ErpTone.neutral,
+                          avatarIcon: Icons.work_outline_rounded,
                         )
                       else
                         ..._myOjts.map((o) {
                           final emp = _employers
                               .where((e) => e.id == o.employerId)
                               .firstOrNull;
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.work_rounded,
-                                  color: Color(0xFF7C3AED)),
-                              title: Text(emp?.name ?? 'Host Industry',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800)),
-                              subtitle: Text(
-                                  '${NepaliDateHelper.toBsShort(o.startDate)} → ${NepaliDateHelper.toBsShort(o.endDate)} BS'),
-                              trailing: Chip(label: Text(o.status)),
-                            ),
+                          return ErpEntityCard(
+                            title: emp?.name ?? 'Host Industry',
+                            statusLabel: o.status,
+                            tone: ErpTone.purple,
+                            avatarIcon: Icons.work_rounded,
+                            fields: [
+                              ErpCardField(
+                                label: 'Period (BS)',
+                                value:
+                                    '${NepaliDateHelper.toBsShort(o.startDate)} → ${NepaliDateHelper.toBsShort(o.endDate)} BS',
+                                icon: Icons.date_range_outlined,
+                                fullWidth: true,
+                              ),
+                            ],
                           );
                         }),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       Text('Open Job Opportunities (${_openJobs.length})',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: c.textPrimary)),
+                      const SizedBox(height: 8),
                       if (_openJobs.isEmpty)
-                        const Card(
-                          child: ListTile(
-                              title: Text('No open job postings right now.')),
+                        const ErpEntityCard(
+                          title: 'No Open Job Postings Right Now',
+                          subtitle: 'Check back soon for new vacancies.',
+                          statusLabel: 'Closed',
+                          tone: ErpTone.neutral,
+                          avatarIcon: Icons.campaign_outlined,
                         )
                       else
                         ..._openJobs.map((j) {
                           final emp = _employers
                               .where((e) => e.id == j.employerId)
                               .firstOrNull;
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              title: Text(j.title,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w800)),
-                              subtitle: Text(
-                                  '${emp?.name ?? ''} • ${j.location ?? ''} • ${j.salaryRange ?? j.employmentType}'),
-                              trailing: TextButton(
-                                onPressed: () => QuickActions.whatsApp(
-                                  _institutePhone,
-                                  message:
-                                      'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I want to apply for the job: ${j.title}.',
-                                ),
-                                child: const Text('Apply'),
+                          return ErpEntityCard(
+                            title: j.title,
+                            subtitle: emp?.name,
+                            statusLabel: '${j.vacancies} Open',
+                            tone: ErpTone.success,
+                            avatarIcon: Icons.work_outline_rounded,
+                            fields: [
+                              ErpCardField(
+                                label: 'Location',
+                                value: j.location ?? 'Kathmandu',
+                                icon: Icons.place_outlined,
                               ),
+                              ErpCardField(
+                                label: 'Salary / Type',
+                                value: j.salaryRange ?? j.employmentType,
+                                icon: Icons.payments_outlined,
+                              ),
+                            ],
+                            primaryActionLabel: 'Apply via WhatsApp',
+                            primaryActionIcon: Icons.chat_rounded,
+                            primaryActionTone: ErpTone.success,
+                            onPrimaryAction: () => QuickActions.whatsApp(
+                              _institutePhone,
+                              message:
+                                  'Namaste! I am ${_me?.name ?? session.name} (${_me?.tgid ?? ''}). I want to apply for the job: ${j.title}.',
                             ),
                           );
                         }),
@@ -732,7 +777,9 @@ class _StudentPortalScreenState extends State<StudentPortalScreen> {
         actions: [
           if (_tab != 4)
             IconButton(
-                icon: const Icon(Icons.refresh_rounded), onPressed: _load),
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _load),
         ],
       ),
       body: body,

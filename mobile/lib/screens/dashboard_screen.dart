@@ -3,7 +3,10 @@ import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
 import '../services/live_chat_service.dart';
+import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_entity_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   final AppSettings settings;
@@ -75,7 +78,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final c = ErpColors.of(context);
     final totalCollected =
         _payments.fold<double>(0, (sum, p) => sum + p.netAmount);
     final activeStudents =
@@ -87,18 +90,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Global Era ERP',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    color: c.textPrimary)),
             Text('Prabidhik School • TVET Suite',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted)),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: 'Refresh Dashboard',
             onPressed: _loadData,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -109,43 +118,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      const SizedBox(height: 60),
-                      Icon(Icons.cloud_off_rounded,
-                          size: 56, color: cs.error),
-                      const SizedBox(height: 12),
-                      Text('Connection Error',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      Text(_error!,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: FilledButton.icon(
-                          onPressed: _loadData,
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Retry'),
-                        ),
-                      ),
-                    ],
+                ? ErpEmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Cloud Sync Connection Error',
+                    subtitle: _error!,
+                    actionLabel: 'Retry Sync',
+                    onAction: _loadData,
                   )
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      // Dual BS + AD Hero Banner
+                      // Executive Navy BS + AD Hero Banner (WCAG AAA contrast in all 4 themes)
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [cs.primary, cs.primary.withValues(alpha: 0.78)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                          color: const Color(0xFF0F2E5A),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFF59E0B).withValues(alpha: 0.45),
                           ),
-                          borderRadius: BorderRadius.circular(18),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,7 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Row(
                               children: [
                                 const Icon(Icons.calendar_today_rounded,
-                                    color: Colors.amberAccent, size: 16),
+                                    color: Color(0xFFFCD34D), size: 15),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -167,7 +159,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 11),
                             Row(
                               children: [
                                 const Expanded(
@@ -175,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     'Live Cloud Sync Active',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w900,
                                       fontSize: 18,
                                     ),
                                   ),
@@ -188,7 +180,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                         horizontal: 10, vertical: 5),
                                     decoration: BoxDecoration(
                                       color: _replyMode == 'ai'
-                                          ? const Color(0xFF6366F1)
+                                          ? const Color(0xFF4F46E5)
                                           : _replyMode == 'bot'
                                               ? const Color(0xFF0284C7)
                                               : const Color(0xFFD97706),
@@ -225,7 +217,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 5),
                             Text(
                               '${_courses.length} Courses • ${_groups.length} Batches • ${_certificates.length} Certificates Issued',
                               style: const TextStyle(
@@ -236,23 +228,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
                       // KPI 2x2 Grid
                       GridView.count(
                         crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        childAspectRatio: 1.55,
+                        childAspectRatio: 1.52,
                         children: [
                           _KpiCard(
                             title: 'CRM Leads',
                             value: '${_leads.length}',
                             subtitle: '$hotLeads New / Visiting',
                             icon: Icons.contact_phone_rounded,
-                            color: const Color(0xFF2563EB),
+                            tone: ErpTone.info,
                             onTap: () => widget.onNavigateTab(2),
                           ),
                           _KpiCard(
@@ -260,7 +252,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             value: '${_students.length}',
                             subtitle: '$activeStudents Active',
                             icon: Icons.school_rounded,
-                            color: const Color(0xFF059669),
+                            tone: ErpTone.success,
                             onTap: () => widget.onNavigateTab(3),
                           ),
                           _KpiCard(
@@ -268,7 +260,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             value: 'WA + FB',
                             subtitle: 'Inbox & AI Bot',
                             icon: Icons.forum_rounded,
-                            color: const Color(0xFF16A34A),
+                            tone: ErpTone.teal,
                             onTap: () => widget.onNavigateTab(1),
                           ),
                           _KpiCard(
@@ -276,65 +268,93 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             value: 'NPR ${currency.format(totalCollected)}',
                             subtitle: '${_payments.length} Receipts',
                             icon: Icons.account_balance_wallet_rounded,
-                            color: const Color(0xFF7C3AED),
+                            tone: ErpTone.purple,
                             onTap: () => widget.onNavigateTab(4),
                           ),
                         ],
                       ),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('Recent Inquiries',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800)),
+                              style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: c.textPrimary)),
                           TextButton(
                             onPressed: () => widget.onNavigateTab(2),
                             child: const Text('View All'),
                           ),
                         ],
                       ),
-                      ..._leads.take(4).map(
-                            (l) => Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: cs.primaryContainer,
-                                  child: Text(
-                                    l.name.isNotEmpty
-                                        ? l.name[0].toUpperCase()
-                                        : 'L',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: cs.primary),
-                                  ),
-                                ),
-                                title: Text(l.name,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: Text('${l.phone} • ${l.source}'),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Chip(
-                                      label: Text(l.status,
-                                          style: const TextStyle(fontSize: 11)),
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.call_rounded,
-                                          size: 20),
-                                      onPressed: () =>
-                                          QuickActions.call(l.phone),
-                                    ),
-                                  ],
-                                ),
+                      ..._leads.take(4).map((l) {
+                        final course = _courses
+                            .where((x) => x.id == l.courseId)
+                            .firstOrNull;
+                        return ErpEntityCard(
+                          title: l.name,
+                          code: l.priority.toUpperCase(),
+                          subtitle: l.source,
+                          statusLabel: l.status,
+                          onTap: () => showErpDetailSheet(
+                            context,
+                            title: l.name,
+                            code: l.priority.toUpperCase(),
+                            subtitle: l.source,
+                            statusLabel: l.status,
+                            fields: [
+                              ErpCardField(
+                                label: 'Phone',
+                                value: l.phone,
+                                icon: Icons.phone_outlined,
                               ),
-                            ),
+                              ErpCardField(
+                                label: 'Course Interest',
+                                value: course?.title ?? 'General Counseling',
+                                icon: Icons.school_outlined,
+                              ),
+                            ],
+                            sections: [
+                              if (l.notes != null &&
+                                  l.notes!.trim().isNotEmpty)
+                                ErpDetailSection(
+                                  title: 'Counselor Notes',
+                                  content: l.notes!,
+                                ),
+                            ],
+                            onCall: () => QuickActions.call(l.phone),
+                            onWhatsApp: () => QuickActions.whatsApp(l.phone),
                           ),
+                          fields: [
+                            ErpCardField(
+                              label: 'Mobile',
+                              value: l.phone,
+                              icon: Icons.phone_outlined,
+                            ),
+                            ErpCardField(
+                              label: 'Course',
+                              value: course?.title ?? 'Vocational',
+                              icon: Icons.school_outlined,
+                            ),
+                          ],
+                          actions: [
+                            ErpCardAction(
+                              label: 'Call Lead',
+                              icon: Icons.call_rounded,
+                              tone: ErpTone.success,
+                              onTap: () => QuickActions.call(l.phone),
+                            ),
+                            ErpCardAction(
+                              label: 'WhatsApp Lead',
+                              icon: Icons.chat_rounded,
+                              tone: ErpTone.teal,
+                              onTap: () => QuickActions.whatsApp(l.phone),
+                            ),
+                          ],
+                        );
+                      }),
                     ],
                   ),
       ),
@@ -347,7 +367,7 @@ class _KpiCard extends StatelessWidget {
   final String value;
   final String subtitle;
   final IconData icon;
-  final Color color;
+  final ErpTone tone;
   final VoidCallback onTap;
 
   const _KpiCard({
@@ -355,47 +375,69 @@ class _KpiCard extends StatelessWidget {
     required this.value,
     required this.subtitle,
     required this.icon,
-    required this.color,
+    required this.tone,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final c = ErpColors.of(context);
+    final p = c.tone(tone);
+    return Container(
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderSubtle),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  Icon(icon, size: 20, color: color),
-                ],
-              ),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              Text(subtitle,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(title, style: ErpTypography.fieldLabel(c)),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: p.softBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(icon, size: 16, color: p.fg),
+                    ),
+                  ],
+                ),
+                Text(
+                  value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall),
-            ],
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: c.textPrimary,
+                    fontFeatures: ErpTypography.tabular,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.textMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

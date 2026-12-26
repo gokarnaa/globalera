@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/erp_models.dart';
 import '../services/app_settings.dart';
+import '../theme/erp_tokens.dart';
 import '../utils/nepali_date_helper.dart';
+import '../widgets/erp_detail_sheet.dart';
+import '../widgets/erp_entity_card.dart';
 
-// 1. PARTNER EMPLOYERS (CRUD)
+// 1. PARTNER EMPLOYERS (2-Tier Card + Full 360° Sheet + Edit/Add)
 class EmployersScreen extends StatefulWidget {
   final AppSettings settings;
   const EmployersScreen({super.key, required this.settings});
@@ -16,6 +19,7 @@ class EmployersScreen extends StatefulWidget {
 class _EmployersScreenState extends State<EmployersScreen> {
   bool _loading = true;
   List<EmployerModel> _employers = [];
+  String _search = '';
 
   @override
   void initState() {
@@ -33,12 +37,14 @@ class _EmployersScreenState extends State<EmployersScreen> {
     });
   }
 
-  Future<void> _addEmployer() async {
-    final nameCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final industryCtrl = TextEditingController();
-    final locCtrl = TextEditingController();
-    bool mou = false;
+  Future<void> _openEmployerForm([EmployerModel? existing]) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final personCtrl =
+        TextEditingController(text: existing?.contactPerson ?? '');
+    final industryCtrl = TextEditingController(text: existing?.industry ?? '');
+    final locCtrl = TextEditingController(text: existing?.location ?? '');
+    bool mou = existing?.mouSigned ?? false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -51,119 +57,258 @@ class _EmployersScreenState extends State<EmployersScreen> {
             top: 18,
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Add Partner Employer',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              TextField(
-                  controller: nameCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Company / Employer *')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone *')),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                        controller: industryCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'Industry')),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                        controller: locCtrl,
-                        decoration:
-                            const InputDecoration(labelText: 'Location')),
-                  ),
-                ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('MoU Signed'),
-                value: mou,
-                onChanged: (v) => setSheet(() => mou = v),
-              ),
-              FilledButton(
-                onPressed: () async {
-                  if (nameCtrl.text.trim().isEmpty ||
-                      phoneCtrl.text.trim().isEmpty) {
-                    return;
-                  }
-                  await widget.settings.api.upsertEmployer(EmployerModel(
-                    id: 'EMP-${DateTime.now().millisecondsSinceEpoch}',
-                    name: nameCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                    industry: industryCtrl.text.trim(),
-                    location: locCtrl.text.trim(),
-                    mouSigned: mou,
-                  ));
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _load();
-                },
-                child: const Text('Save Employer'),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                    existing == null
+                        ? 'Add Partner Employer'
+                        : 'Edit Partner Employer',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Company / Employer *')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: personCtrl,
+                          decoration: const InputDecoration(
+                              labelText: 'Contact Person')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                          controller: phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration:
+                              const InputDecoration(labelText: 'Phone *')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                          controller: industryCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Industry')),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                          controller: locCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Location')),
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Formal MoU Signed'),
+                  value: mou,
+                  onChanged: (v) => setSheet(() => mou = v),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    if (nameCtrl.text.trim().isEmpty ||
+                        phoneCtrl.text.trim().isEmpty) {
+                      return;
+                    }
+                    await widget.settings.api.upsertEmployer(EmployerModel(
+                      id: existing?.id ??
+                          'EMP-${DateTime.now().millisecondsSinceEpoch}',
+                      name: nameCtrl.text.trim(),
+                      phone: phoneCtrl.text.trim(),
+                      contactPerson: personCtrl.text.trim(),
+                      industry: industryCtrl.text.trim(),
+                      location: locCtrl.text.trim(),
+                      mouSigned: mou,
+                    ));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _load();
+                  },
+                  child: const Text('Save Employer'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  void _showEmployerDetail(EmployerModel e) {
+    showErpDetailSheet(
+      context,
+      title: e.name,
+      code: e.id,
+      subtitle: e.industry,
+      statusLabel: e.mouSigned ? 'MoU Signed' : 'Partner',
+      tone: e.mouSigned ? ErpTone.success : ErpTone.info,
+      avatarIcon: Icons.business_rounded,
+      fields: [
+        ErpCardField(
+          label: 'Industry Sector',
+          value: e.industry ?? 'Industry Partner',
+          icon: Icons.domain_outlined,
+        ),
+        ErpCardField(
+          label: 'Location',
+          value: e.location ?? 'Kathmandu',
+          icon: Icons.place_outlined,
+        ),
+        ErpCardField(
+          label: 'Contact Person',
+          value: e.contactPerson ?? 'HR / Supervisor',
+          icon: Icons.person_outline_rounded,
+        ),
+        ErpCardField(
+          label: 'Contact Phone',
+          value: e.phone,
+          icon: Icons.phone_outlined,
+        ),
+      ],
+      onEdit: () => _openEmployerForm(e),
+      onCall: () => QuickActions.call(e.phone),
+      onWhatsApp: () => QuickActions.whatsApp(e.phone),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filtered = _employers.where((e) {
+      if (_search.isEmpty) return true;
+      final q = _search.toLowerCase();
+      return e.name.toLowerCase().contains(q) ||
+          (e.industry ?? '').toLowerCase().contains(q) ||
+          (e.location ?? '').toLowerCase().contains(q);
+    }).toList();
+    final mouCount = _employers.where((e) => e.mouSigned).length;
+
     return Scaffold(
-      appBar: AppBar(title: Text('Partner Employers (${_employers.length})')),
+      appBar: AppBar(
+        title: Text('Partner Employers (${filtered.length})'),
+        actions: [
+          IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addEmployer,
+        onPressed: () => _openEmployerForm(),
         icon: const Icon(Icons.business_rounded),
         label: const Text('Add Employer'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-              itemCount: _employers.length,
-              itemBuilder: (_, i) {
-                final e = _employers[i];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(e.name,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text(
-                        '${e.industry ?? 'Industry'} • ${e.location ?? ''} ${e.mouSigned ? '• MoU Signed' : ''}'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon:
-                              const Icon(Icons.call_rounded, color: Colors.green),
-                          onPressed: () => QuickActions.call(e.phone),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.chat_rounded,
-                              color: Color(0xFF16A34A)),
-                          onPressed: () => QuickActions.whatsApp(e.phone),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+      body: Column(
+        children: [
+          ErpKpiStrip(
+            items: [
+              ErpKpiItem(
+                label: 'Employers',
+                value: '${_employers.length}',
+                icon: Icons.business_rounded,
+                tone: ErpTone.brand,
+              ),
+              ErpKpiItem(
+                label: 'MoU Signed',
+                value: '$mouCount',
+                icon: Icons.verified_rounded,
+                tone: ErpTone.success,
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: TextField(
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search_rounded),
+                hintText: 'Search employer, industry, location...',
+              ),
+              onChanged: (v) => setState(() => _search = v),
             ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : filtered.isEmpty
+                      ? ErpEmptyState(
+                          icon: Icons.business_outlined,
+                          title: 'No Partner Employers Found',
+                          subtitle:
+                              'Add industry hosts for OJT deployments and graduate job placements.',
+                          actionLabel: 'Add Employer',
+                          onAction: () => _openEmployerForm(),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
+                          itemCount: filtered.length,
+                          itemBuilder: (_, i) {
+                            final e = filtered[i];
+                            return ErpEntityCard(
+                              title: e.name,
+                              subtitle: e.industry ?? 'Industry Host',
+                              statusLabel:
+                                  e.mouSigned ? 'MoU Signed' : 'Active Partner',
+                              tone: e.mouSigned
+                                  ? ErpTone.success
+                                  : ErpTone.info,
+                              avatarIcon: Icons.business_rounded,
+                              onTap: () => _showEmployerDetail(e),
+                              fields: [
+                                ErpCardField(
+                                  label: 'Location',
+                                  value: e.location ?? 'Kathmandu',
+                                  icon: Icons.place_outlined,
+                                ),
+                                ErpCardField(
+                                  label: 'Contact',
+                                  value: e.contactPerson ?? e.phone,
+                                  icon: Icons.person_outline_rounded,
+                                ),
+                              ],
+                              actions: [
+                                ErpCardAction(
+                                  label: 'Call Employer',
+                                  icon: Icons.call_rounded,
+                                  tone: ErpTone.success,
+                                  onTap: () => QuickActions.call(e.phone),
+                                ),
+                                ErpCardAction(
+                                  label: 'WhatsApp Employer',
+                                  icon: Icons.chat_rounded,
+                                  tone: ErpTone.teal,
+                                  onTap: () => QuickActions.whatsApp(e.phone),
+                                ),
+                                ErpCardAction(
+                                  label: 'Edit Employer',
+                                  icon: Icons.edit_outlined,
+                                  tone: ErpTone.info,
+                                  onTap: () => _openEmployerForm(e),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-// 2. OJT & PLACEMENTS (EPP) — Web-Exact Full CRUD + Employer Auto-Fill + Fee Gate + 3m/6m Retention
+// 2. OJT & EMPLOYMENT PLACEMENTS (EPP) — 2-Tier Card + Full 360° Sheet + Fee Gate + 3M/6M Retention
 class OjtPlacementsScreen extends StatefulWidget {
   final AppSettings settings;
   const OjtPlacementsScreen({super.key, required this.settings});
@@ -208,8 +353,7 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
         (_students.isNotEmpty ? _students.first.id : null);
     String? employerId = existing?.employerId ??
         (_employers.isNotEmpty ? _employers.first.id : null);
-    final firstEmp =
-        _employers.where((e) => e.id == employerId).firstOrNull;
+    final firstEmp = _employers.where((e) => e.id == employerId).firstOrNull;
     final personCtrl = TextEditingController(
         text: existing?.relatedPerson ?? firstEmp?.contactPerson ?? '');
     final phoneCtrl = TextEditingController(
@@ -251,7 +395,7 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                         .map((s) => DropdownMenuItem<String?>(
                               value: s.id,
                               child: Text(
-                                '${s.name} (${s.tgid})${s.feeDue > 0 ? ' • Due' : ''}',
+                                '${s.name} (${s.tgid})${s.feeDue > 0 ? ' • Fee Due' : ''}',
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ))
@@ -352,7 +496,9 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                 const SizedBox(height: 10),
                 TextField(
                     controller: remarksCtrl,
-                    decoration: const InputDecoration(labelText: 'Remarks')),
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                        labelText: 'Supervisor Remarks & Tasks')),
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: () async {
@@ -485,8 +631,8 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                       child: TextField(
                           controller: salaryCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                              labelText: 'Salary (NPR)')),
+                          decoration:
+                              const InputDecoration(labelText: 'Salary (NPR)')),
                     ),
                   ],
                 ),
@@ -496,8 +642,7 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: empType,
-                        decoration:
-                            const InputDecoration(labelText: 'Type'),
+                        decoration: const InputDecoration(labelText: 'Type'),
                         items: [
                           'Full-Time Employee',
                           'Part-Time',
@@ -507,8 +652,8 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                             .map((t) =>
                                 DropdownMenuItem(value: t, child: Text(t)))
                             .toList(),
-                        onChanged: (v) =>
-                            setSheet(() => empType = v ?? 'Full-Time Employee'),
+                        onChanged: (v) => setSheet(
+                            () => empType = v ?? 'Full-Time Employee'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -516,7 +661,12 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                       child: DropdownButtonFormField<String>(
                         initialValue: status,
                         decoration: const InputDecoration(labelText: 'Status'),
-                        items: ['Planned', 'Interviewing', 'Placed', 'Self-Employed']
+                        items: [
+                          'Planned',
+                          'Interviewing',
+                          'Placed',
+                          'Self-Employed'
+                        ]
                             .map((s) =>
                                 DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
@@ -541,7 +691,9 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
                 const SizedBox(height: 8),
                 FilledButton(
                   onPressed: () async {
-                    if (studentId == null || jobCtrl.text.trim().isEmpty) return;
+                    if (studentId == null || jobCtrl.text.trim().isEmpty) {
+                      return;
+                    }
                     await widget.settings.api.upsertPlacement(PlacementModel(
                       id: existing?.id ??
                           'PLC-${DateTime.now().millisecondsSinceEpoch}',
@@ -569,17 +721,198 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
     );
   }
 
+  Future<void> _deleteOjt(OjtRecordModel o, String label) async {
+    final ok = await ErpConfirmDialog.confirmDelete(
+      context,
+      title: 'Delete OJT Record?',
+      itemName: label,
+    );
+    if (!ok) return;
+    await widget.settings.api.deleteOjt(o.id);
+    _load();
+  }
+
+  Future<void> _deletePlacement(PlacementModel p, String label) async {
+    final ok = await ErpConfirmDialog.confirmDelete(
+      context,
+      title: 'Delete Placement Record?',
+      itemName: label,
+    );
+    if (!ok) return;
+    await widget.settings.api.deletePlacement(p.id);
+    _load();
+  }
+
+  void _showOjtDetail(
+      OjtRecordModel o, StudentModel? st, EmployerModel? emp) {
+    final startBs = NepaliDateHelper.toBsShort(o.startDate);
+    final endBs = NepaliDateHelper.toBsShort(o.endDate);
+    final contactPhone = (o.contactNumber != null && o.contactNumber!.isNotEmpty)
+        ? o.contactNumber!
+        : (emp?.phone ?? '');
+
+    showErpDetailSheet(
+      context,
+      title: st?.name ?? 'Trainee OJT',
+      code: st?.tgid ?? o.id,
+      subtitle: emp?.name ?? 'Host Industry',
+      statusLabel: o.status,
+      chips: [
+        ErpDetailChip(
+          label: '$startBs → $endBs BS',
+          icon: Icons.date_range_rounded,
+          tone: ErpTone.info,
+        ),
+        if (emp?.location != null && emp!.location!.isNotEmpty)
+          ErpDetailChip(
+            label: emp.location!,
+            icon: Icons.place_outlined,
+            tone: ErpTone.teal,
+          ),
+      ],
+      fields: [
+        ErpCardField(
+          label: 'Host Industry',
+          value: emp?.name ?? 'Partner Employer',
+          icon: Icons.business_outlined,
+          fullWidth: true,
+        ),
+        ErpCardField(
+          label: 'Supervisor',
+          value: o.relatedPerson ?? emp?.contactPerson ?? 'HR Supervisor',
+          icon: Icons.supervisor_account_outlined,
+        ),
+        ErpCardField(
+          label: 'Supervisor Phone',
+          value: contactPhone.isNotEmpty ? contactPhone : '—',
+          icon: Icons.phone_outlined,
+        ),
+        ErpCardField(
+          label: 'Start Date',
+          value: '$startBs BS (${o.startDate})',
+          icon: Icons.play_arrow_rounded,
+        ),
+        ErpCardField(
+          label: 'End Date',
+          value: '$endBs BS (${o.endDate})',
+          icon: Icons.flag_outlined,
+        ),
+      ],
+      sections: [
+        if (o.remarks != null && o.remarks!.trim().isNotEmpty)
+          ErpDetailSection(
+            title: 'OJT Supervision Notes & Tasks',
+            content: o.remarks!,
+            icon: Icons.notes_rounded,
+            tone: ErpTone.purple,
+          ),
+      ],
+      onEdit: () => _openOjtForm(o),
+      onDelete: () => _deleteOjt(o, st?.name ?? o.id),
+      onCall:
+          contactPhone.isNotEmpty ? () => QuickActions.call(contactPhone) : null,
+      onWhatsApp: contactPhone.isNotEmpty
+          ? () => QuickActions.whatsApp(contactPhone)
+          : null,
+    );
+  }
+
+  void _showPlacementDetail(
+      PlacementModel p, StudentModel? st, EmployerModel? emp) {
+    final nf = NumberFormat('#,##0');
+    showErpDetailSheet(
+      context,
+      title: st?.name ?? 'Graduate Placement',
+      code: st?.tgid ?? p.id,
+      subtitle: p.targetJob,
+      statusLabel: p.status,
+      chips: [
+        ErpDetailChip(
+          label: p.employmentType,
+          icon: Icons.work_outline_rounded,
+          tone: ErpTone.brand,
+        ),
+        ErpDetailChip(
+          label: p.retention3MonthVerified
+              ? '3-Month Retention Verified ✓'
+              : '3-Month Verification Pending',
+          icon: p.retention3MonthVerified
+              ? Icons.verified_rounded
+              : Icons.schedule_rounded,
+          tone:
+              p.retention3MonthVerified ? ErpTone.success : ErpTone.neutral,
+        ),
+        ErpDetailChip(
+          label: p.retention6MonthVerified
+              ? '6-Month Retention Verified ✓'
+              : '6-Month Verification Pending',
+          icon: p.retention6MonthVerified
+              ? Icons.verified_rounded
+              : Icons.schedule_rounded,
+          tone:
+              p.retention6MonthVerified ? ErpTone.success : ErpTone.neutral,
+        ),
+      ],
+      fields: [
+        ErpCardField(
+          label: 'Job Role / Designation',
+          value: p.targetJob,
+          icon: Icons.badge_outlined,
+          fullWidth: true,
+        ),
+        ErpCardField(
+          label: 'Employer',
+          value: emp?.name ?? 'Self-Employed / Enterprise',
+          icon: Icons.business_outlined,
+        ),
+        ErpCardField(
+          label: 'Work Location',
+          value: p.preferredLocation ?? emp?.location ?? 'Kathmandu',
+          icon: Icons.place_outlined,
+        ),
+        ErpCardField(
+          label: 'Monthly Salary',
+          value: 'NPR ${nf.format(p.actualSalary)}',
+          icon: Icons.payments_outlined,
+          valueColor: const Color(0xFF059669),
+          fullWidth: true,
+        ),
+      ],
+      onEdit: () => _openPlacementForm(p),
+      onDelete: () =>
+          _deletePlacement(p, '${st?.name ?? 'Graduate'} - ${p.targetJob}'),
+      onCall: (st != null && st.phone.isNotEmpty)
+          ? () => QuickActions.call(st.phone)
+          : null,
+      onWhatsApp: (st != null && st.phone.isNotEmpty)
+          ? () => QuickActions.whatsApp(st.phone)
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
+    final ongoingOjts = _ojts.where((o) => o.status == 'Ongoing').length;
+    final ret3Count =
+        _placements.where((p) => p.retention3MonthVerified).length;
+    final ret6Count =
+        _placements.where((p) => p.retention6MonthVerified).length;
+
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Industry OJT & Placements'),
+          actions: [
+            IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _load),
+          ],
           bottom: TabBar(
             tabs: [
-              Tab(text: 'OJT Records (${_ojts.length})'),
+              Tab(text: 'OJT (${_ojts.length})'),
               Tab(text: 'Placements / EPP (${_placements.length})'),
             ],
           ),
@@ -588,111 +921,262 @@ class _OjtPlacementsScreenState extends State<OjtPlacementsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
+                  // TAB 1: OJT
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openOjtForm(),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add OJT'),
                     ),
-                    body: _ojts.isEmpty
-                        ? const Center(child: Text('No OJT records yet.'))
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                            itemCount: _ojts.length,
-                            itemBuilder: (_, i) {
-                              final o = _ojts[i];
-                              final st = _students
-                                  .where((s) => s.id == o.studentId)
-                                  .firstOrNull;
-                              final emp = _employers
-                                  .where((e) => e.id == o.employerId)
-                                  .firstOrNull;
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  title: Text(st?.name ?? 'Trainee',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w800)),
-                                  subtitle: Text(
-                                      '${emp?.name ?? 'Host Industry'} • ${NepaliDateHelper.toBsShort(o.startDate)} → ${NepaliDateHelper.toBsShort(o.endDate)} BS • ${o.status}'),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.edit_rounded,
-                                            size: 20),
-                                        onPressed: () => _openOjtForm(o),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 20),
-                                        onPressed: () async {
-                                          await widget.settings.api
-                                              .deleteOjt(o.id);
-                                          _load();
-                                        },
-                                      ),
-                                    ],
+                    body: Column(
+                      children: [
+                        ErpKpiStrip(
+                          items: [
+                            ErpKpiItem(
+                              label: 'Total OJT',
+                              value: '${_ojts.length}',
+                              icon: Icons.work_history_rounded,
+                              tone: ErpTone.purple,
+                            ),
+                            ErpKpiItem(
+                              label: 'Ongoing',
+                              value: '$ongoingOjts',
+                              icon: Icons.play_circle_outline_rounded,
+                              tone: ErpTone.info,
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: _load,
+                            child: _ojts.isEmpty
+                                ? ErpEmptyState(
+                                    icon: Icons.work_history_outlined,
+                                    title: 'No OJT Deployments Yet',
+                                    subtitle:
+                                        'Assign fee-cleared trainees to partner employers for On-the-Job Training.',
+                                    actionLabel: 'Deploy Trainee to OJT',
+                                    onAction: () => _openOjtForm(),
+                                  )
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 6, 16, 92),
+                                    itemCount: _ojts.length,
+                                    itemBuilder: (_, i) {
+                                      final o = _ojts[i];
+                                      final st = _students
+                                          .where((s) => s.id == o.studentId)
+                                          .firstOrNull;
+                                      final emp = _employers
+                                          .where((e) => e.id == o.employerId)
+                                          .firstOrNull;
+                                      final startBs = NepaliDateHelper.toBsShort(
+                                          o.startDate);
+                                      final endBs =
+                                          NepaliDateHelper.toBsShort(o.endDate);
+                                      final supPhone = (o.contactNumber !=
+                                                  null &&
+                                              o.contactNumber!.isNotEmpty)
+                                          ? o.contactNumber!
+                                          : (emp?.phone ?? '');
+
+                                      return ErpEntityCard(
+                                        title: st?.name ?? 'Trainee',
+                                        code: st?.tgid,
+                                        subtitle: emp?.name ?? 'Host Industry',
+                                        statusLabel: o.status,
+                                        onTap: () =>
+                                            _showOjtDetail(o, st, emp),
+                                        fields: [
+                                          ErpCardField(
+                                            label: 'Host Employer',
+                                            value: emp?.name ?? 'Industry Host',
+                                            icon: Icons.business_outlined,
+                                          ),
+                                          ErpCardField(
+                                            label: 'Supervisor',
+                                            value: o.relatedPerson ??
+                                                emp?.contactPerson ??
+                                                'Supervisor',
+                                            icon: Icons.person_outline_rounded,
+                                          ),
+                                          ErpCardField(
+                                            label: 'OJT Period (BS)',
+                                            value: '$startBs → $endBs BS',
+                                            icon: Icons.date_range_outlined,
+                                            fullWidth: true,
+                                          ),
+                                        ],
+                                        previewLabel: (o.remarks != null &&
+                                                o.remarks!.trim().isNotEmpty)
+                                            ? 'Supervision Remarks'
+                                            : null,
+                                        previewText: o.remarks,
+                                        actions: [
+                                          if (supPhone.isNotEmpty)
+                                            ErpCardAction(
+                                              label: 'Call Supervisor',
+                                              icon: Icons.call_rounded,
+                                              tone: ErpTone.success,
+                                              onTap: () =>
+                                                  QuickActions.call(supPhone),
+                                            ),
+                                          ErpCardAction(
+                                            label: 'Edit OJT',
+                                            icon: Icons.edit_outlined,
+                                            tone: ErpTone.info,
+                                            onTap: () => _openOjtForm(o),
+                                          ),
+                                          ErpCardAction(
+                                            label: 'Delete OJT',
+                                            icon: Icons.delete_outline_rounded,
+                                            tone: ErpTone.danger,
+                                            onTap: () => _deleteOjt(
+                                                o, st?.name ?? o.id),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
-                                ),
-                              );
-                            },
                           ),
+                        ),
+                      ],
+                    ),
                   ),
+
+                  // TAB 2: EMPLOYMENT PLACEMENTS (EPP)
                   Scaffold(
                     floatingActionButton: FloatingActionButton.extended(
                       onPressed: () => _openPlacementForm(),
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add Placement'),
                     ),
-                    body: _placements.isEmpty
-                        ? const Center(
-                            child: Text('No graduate placements yet.'))
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                            itemCount: _placements.length,
-                            itemBuilder: (_, i) {
-                              final p = _placements[i];
-                              final st = _students
-                                  .where((s) => s.id == p.studentId)
-                                  .firstOrNull;
-                              final emp = _employers
-                                  .where((e) => e.id == p.employerId)
-                                  .firstOrNull;
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  title: Text(
-                                      '${st?.name ?? 'Graduate'} — ${p.targetJob}',
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w800)),
-                                  subtitle: Text(
-                                      '${emp?.name ?? p.preferredLocation ?? ''} • NPR ${nf.format(p.actualSalary)} • ${p.status}${p.retention3MonthVerified ? ' • 3M✓' : ''}${p.retention6MonthVerified ? ' • 6M✓' : ''}'),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        icon: const Icon(Icons.edit_rounded,
-                                            size: 20),
-                                        onPressed: () => _openPlacementForm(p),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 20),
-                                        onPressed: () async {
-                                          await widget.settings.api
-                                              .deletePlacement(p.id);
-                                          _load();
-                                        },
-                                      ),
-                                    ],
+                    body: Column(
+                      children: [
+                        ErpKpiStrip(
+                          items: [
+                            ErpKpiItem(
+                              label: 'Placements',
+                              value: '${_placements.length}',
+                              icon: Icons.work_rounded,
+                              tone: ErpTone.brand,
+                            ),
+                            ErpKpiItem(
+                              label: '3M Retained',
+                              value: '$ret3Count',
+                              icon: Icons.verified_rounded,
+                              tone: ErpTone.success,
+                            ),
+                            ErpKpiItem(
+                              label: '6M Retained',
+                              value: '$ret6Count',
+                              icon: Icons.workspace_premium_rounded,
+                              tone: ErpTone.teal,
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: RefreshIndicator(
+                            onRefresh: _load,
+                            child: _placements.isEmpty
+                                ? ErpEmptyState(
+                                    icon: Icons.work_outline_rounded,
+                                    title: 'No Graduate Placements Yet',
+                                    subtitle:
+                                        'Record graduate job placements, monthly salaries, and 3/6-month retention checks.',
+                                    actionLabel: 'Add Graduate Placement',
+                                    onAction: () => _openPlacementForm(),
+                                  )
+                                : ListView.builder(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 6, 16, 92),
+                                    itemCount: _placements.length,
+                                    itemBuilder: (_, i) {
+                                      final p = _placements[i];
+                                      final st = _students
+                                          .where((s) => s.id == p.studentId)
+                                          .firstOrNull;
+                                      final emp = _employers
+                                          .where((e) => e.id == p.employerId)
+                                          .firstOrNull;
+
+                                      return ErpEntityCard(
+                                        title: st?.name ?? 'Graduate',
+                                        code: st?.tgid,
+                                        subtitle: p.targetJob,
+                                        statusLabel: p.status,
+                                        onTap: () =>
+                                            _showPlacementDetail(p, st, emp),
+                                        fields: [
+                                          ErpCardField(
+                                            label: 'Employer',
+                                            value: emp?.name ?? p.employmentType,
+                                            icon: Icons.business_outlined,
+                                          ),
+                                          ErpCardField(
+                                            label: 'Monthly Salary',
+                                            value:
+                                                'NPR ${nf.format(p.actualSalary)}',
+                                            icon: Icons.payments_outlined,
+                                            valueColor: const Color(0xFF059669),
+                                          ),
+                                          ErpCardField(
+                                            label: 'Location',
+                                            value: p.preferredLocation ??
+                                                emp?.location ??
+                                                'Kathmandu',
+                                            icon: Icons.place_outlined,
+                                          ),
+                                          ErpCardField(
+                                            label: 'Type',
+                                            value: p.employmentType,
+                                            icon: Icons.work_outline_rounded,
+                                          ),
+                                        ],
+                                        highlight: (p.retention3MonthVerified ||
+                                                p.retention6MonthVerified)
+                                            ? ErpCardHighlight(
+                                                text: [
+                                                  if (p.retention3MonthVerified)
+                                                    '3-Month Retained ✓',
+                                                  if (p.retention6MonthVerified)
+                                                    '6-Month Retained ✓',
+                                                ].join('  •  '),
+                                                icon: Icons.verified_rounded,
+                                                tone: ErpTone.success,
+                                              )
+                                            : null,
+                                        actions: [
+                                          if (st != null && st.phone.isNotEmpty)
+                                            ErpCardAction(
+                                              label: 'Call Graduate',
+                                              icon: Icons.call_rounded,
+                                              tone: ErpTone.success,
+                                              onTap: () =>
+                                                  QuickActions.call(st.phone),
+                                            ),
+                                          ErpCardAction(
+                                            label: 'Edit Placement',
+                                            icon: Icons.edit_outlined,
+                                            tone: ErpTone.info,
+                                            onTap: () => _openPlacementForm(p),
+                                          ),
+                                          ErpCardAction(
+                                            label: 'Delete Placement',
+                                            icon: Icons.delete_outline_rounded,
+                                            tone: ErpTone.danger,
+                                            onTap: () => _deletePlacement(
+                                                p,
+                                                '${st?.name ?? 'Graduate'} - ${p.targetJob}'),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
-                                ),
-                              );
-                            },
                           ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -754,20 +1238,29 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
   Widget build(BuildContext context) {
     final nf = NumberFormat('#,##0');
     final admitted = _leads.where((l) => l.status == 'Admitted').length;
-    final convRate =
-        _leads.isEmpty ? 0.0 : (admitted / _leads.length) * 100;
+    final convRate = _leads.isEmpty ? 0.0 : (admitted / _leads.length) * 100;
     final income = _payments.fold<double>(0, (s, p) => s + p.netAmount);
     final expense = _expenses.fold<double>(0, (s, e) => s + e.amount);
+    final net = income - expense;
+    final placed = _placements
+        .where((p) => p.status == 'Placed' || p.status == 'Self-Employed')
+        .length;
 
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Reports & Audit Trail'),
-          bottom: const TabBar(
+          actions: [
+            IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _load),
+          ],
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Executive Analytics'),
-              Tab(text: 'Audit Trail'),
+              const Tab(text: 'Executive Analytics'),
+              Tab(text: 'Audit Trail (${_audits.length})'),
             ],
           ),
         ),
@@ -775,63 +1268,109 @@ class _ReportsAnalyticsScreenState extends State<ReportsAnalyticsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
-                  ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.trending_up_rounded,
-                              color: Color(0xFF2563EB)),
-                          title: const Text('Lead Conversion Rate'),
-                          subtitle:
-                              Text('$admitted admitted out of ${_leads.length} leads'),
-                          trailing: Text('${convRate.toStringAsFixed(1)}%',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 18)),
+                  RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        ErpEntityCard(
+                          title: 'CRM Lead Conversion Funnel',
+                          statusLabel: '${convRate.toStringAsFixed(1)}%',
+                          tone: ErpTone.info,
+                          avatarIcon: Icons.trending_up_rounded,
+                          fields: [
+                            ErpCardField(
+                              label: 'Total Inquiries',
+                              value: '${_leads.length}',
+                              icon: Icons.contact_phone_outlined,
+                            ),
+                            ErpCardField(
+                              label: 'Admitted Trainees',
+                              value: '$admitted',
+                              icon: Icons.how_to_reg_outlined,
+                            ),
+                          ],
+                          progress: ErpCardProgress(
+                            label: 'Conversion Rate',
+                            trailingText: '${convRate.toStringAsFixed(1)}%',
+                            fraction: (convRate / 100).clamp(0.0, 1.0),
+                            tone: ErpTone.info,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.account_balance_rounded,
-                              color: Color(0xFF059669)),
-                          title: const Text('Financial Net Surplus'),
-                          subtitle: Text(
-                              'Income: NPR ${nf.format(income)} • Expenses: NPR ${nf.format(expense)}'),
-                          trailing: Text('NPR ${nf.format(income - expense)}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 15)),
+                        ErpEntityCard(
+                          title: 'Institutional Financial Surplus',
+                          statusLabel: net >= 0 ? 'Surplus' : 'Deficit',
+                          tone: net >= 0 ? ErpTone.success : ErpTone.danger,
+                          avatarIcon: Icons.account_balance_rounded,
+                          fields: [
+                            ErpCardField(
+                              label: 'Fee Collection',
+                              value: 'NPR ${nf.format(income)}',
+                              icon: Icons.south_west_rounded,
+                              valueColor: const Color(0xFF059669),
+                            ),
+                            ErpCardField(
+                              label: 'Operating Expenses',
+                              value: 'NPR ${nf.format(expense)}',
+                              icon: Icons.north_east_rounded,
+                              valueColor: const Color(0xFFE11D48),
+                            ),
+                            ErpCardField(
+                              label: 'Net Balance',
+                              value: 'NPR ${nf.format(net)}',
+                              icon: Icons.account_balance_wallet_outlined,
+                              fullWidth: true,
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.workspace_premium_rounded,
-                              color: Color(0xFFD97706)),
-                          title: const Text('Certificates & Placements'),
-                          subtitle: Text(
-                              '${_students.length} Total Students • ${_certs.length} Certified • ${_placements.length} Placed'),
+                        ErpEntityCard(
+                          title: 'Graduation & Employment Outcomes',
+                          statusLabel: '$placed Placed',
+                          tone: ErpTone.purple,
+                          avatarIcon: Icons.workspace_premium_rounded,
+                          fields: [
+                            ErpCardField(
+                              label: 'Enrolled Trainees',
+                              value: '${_students.length}',
+                              icon: Icons.school_outlined,
+                            ),
+                            ErpCardField(
+                              label: 'Certificates Issued',
+                              value: '${_certs.length}',
+                              icon: Icons.workspace_premium_outlined,
+                            ),
+                            ErpCardField(
+                              label: 'Employed / Self-Employed',
+                              value: '$placed Graduates',
+                              icon: Icons.work_outline_rounded,
+                              fullWidth: true,
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   _audits.isEmpty
-                      ? const Center(child: Text('No audit trail entries yet.'))
+                      ? const ErpEmptyState(
+                          icon: Icons.shield_outlined,
+                          title: 'No Security Audit Logs Yet',
+                          subtitle:
+                              'Authorized ERP operations and administrative actions appear here.',
+                        )
                       : ListView.builder(
                           padding: const EdgeInsets.all(16),
                           itemCount: _audits.length,
                           itemBuilder: (_, i) {
                             final a = _audits[i];
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: const Icon(Icons.security_rounded,
-                                    size: 20),
-                                title: Text('${a.action} • ${a.entity}',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: Text(a.details ?? a.timestamp),
-                              ),
+                            return ErpEntityCard(
+                              title: a.action,
+                              code: a.entity,
+                              statusLabel: a.timestamp.length >= 10
+                                  ? a.timestamp.substring(0, 10)
+                                  : a.timestamp,
+                              tone: ErpTone.neutral,
+                              avatarIcon: Icons.history_edu_rounded,
+                              previewText: a.details,
                             );
                           },
                         ),
